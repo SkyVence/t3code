@@ -8,6 +8,7 @@ export type ThreadActionMenuId =
   | "find"
   | "new-thread-on-branch"
   | "filter-by-project"
+  | "toggle-project-folder"
   | "turn-into-project"
   | "project-settings"
   | "pin"
@@ -107,6 +108,8 @@ export interface ThreadActionMenuState {
     readonly label: string;
     readonly isActive: boolean;
   } | null;
+  /** Sidebar only: whether the thread's project shows as a folder instead of in the inbox. */
+  readonly projectFolder?: { readonly isFolder: boolean } | null;
   readonly isPinned: boolean;
   readonly isSettled: boolean;
   readonly autoSettleEnabled: boolean;
@@ -139,6 +142,7 @@ export function threadActionRequiresOperate(action: ThreadActionMenuId): boolean
   return ![
     "find",
     "new-thread-on-branch",
+    "toggle-project-folder",
     "project-settings",
     "mark-unread",
     "share-guest",
@@ -283,6 +287,17 @@ export function buildThreadActionMenuItems(
               ? resolve(msg("Show all projects"))
               : resolve(msg("Show only this project")),
             icon: "folder-tree",
+          },
+        ]
+      : []),
+    ...(state.projectFolder
+      ? [
+          {
+            id: "toggle-project-folder" as const,
+            label: state.projectFolder.isFolder
+              ? resolve(msg("Show project in inbox"))
+              : resolve(msg("Show project as folder")),
+            icon: "folder",
           },
         ]
       : []),

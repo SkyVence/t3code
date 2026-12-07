@@ -75,6 +75,21 @@ export function SidebarSectionPlaceholder(props: {
   );
 }
 
+/**
+ * The folders of projects shown as folders, below the inbox. One sortable item, so inbox drags
+ * move the whole block as a unit.
+ */
+export function SidebarProjectFolderBlock(props: { children: ReactNode }) {
+  return (
+    <SortableSidebarMarker marker="project-folders" data-testid="sidebar-project-folders">
+      {/* Positioned so nested rows measure their offsets from this list, as the sidebar's reveal expects. */}
+      <ul role="presentation" className="relative flex flex-col gap-px">
+        {props.children}
+      </ul>
+    </SortableSidebarMarker>
+  );
+}
+
 export function SidebarDragBoundary(props: {
   marker: "pinned-header" | "pinned-divider";
   label: string;

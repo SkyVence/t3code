@@ -24060,5 +24060,8 @@
         "other": ["Import ", ["count"], " projects and their threads"]
       }
     ]
-  ]
+  ],
+  "6b2fc3880a7bda91": "Could not update the sidebar",
+  "56f89f1a057f7657": "Show project in inbox",
+  "f2ad7d7e82ae5755": "Show project as folder"
 }

@@ -13,6 +13,10 @@ import {
   scopeThreadRef,
 } from "@t3tools/client-runtime/environment";
 import * as ThreadUndo from "@t3tools/client-runtime/state/thread-undo";
+import {
+  deriveLogicalProjectKeyFromSettings,
+  selectProjectGroupingSettings,
+} from "@t3tools/client-runtime/state/project-grouping";
 import * as shelfHooks from "../state/olderSettledShelf";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import {
@@ -1125,5 +1129,91 @@ describe("sidebar thread card layout", () => {
     expect(badge).not.toBeNull();
     expect(badge?.textContent).toBe("4");
     expect(withoutBadgeRow.querySelector('[role="img"][aria-label*="subagent"]')).toBeNull();
+  });
+});
+
+describe("sidebar project folders beside the inbox", () => {
+  it("lists a chosen project as a folder below the inbox and keeps its work out of Working", async () => {
+    using stack = new DisposableStack();
+    const previousSettings = getClientSettings();
+    stack.defer(() => __setClientSettingsForTests(previousSettings));
+    const inboxProject = project("inbox-project");
+    const folderProject = project("folder-project");
+    __setClientSettingsForTests({
+      ...DEFAULT_CLIENT_SETTINGS,
+      sidebarFolderProjectKeys: [
+        deriveLogicalProjectKeyFromSettings(
+          folderProject,
+          selectProjectGroupingSettings(DEFAULT_CLIENT_SETTINGS),
+        ),
+      ],
+    });
+    const running = (id: string, projectId: ProjectId) =>
+      makeThreadFixture({
+        environmentId: EnvironmentId.make("local"),
+        id: ThreadId.make(id),
+        projectId,
+        title: id,
+        runtime: {
+          status: "running",
+          activeRunId: RunId.make(`run-${id}`),
+          providerInstanceId: ProviderInstanceId.make("codex"),
+          providerName: "codex",
+          lastError: null,
+          updatedAt: "2026-06-20T00:05:00.000Z",
+        },
+        latestRun: {
+          runId: RunId.make(`run-${id}`),
+          status: "running",
+          requestedAt: "2026-06-20T00:00:00.000Z",
+          startedAt: "2026-06-20T00:00:00.000Z",
+          completedAt: null,
+          assistantMessageId: null,
+        },
+      });
+    const idleInboxThread = makeThreadFixture({
+      environmentId: EnvironmentId.make("local"),
+      id: ThreadId.make("inbox-idle"),
+      projectId: inboxProject.id,
+      title: "inbox-idle",
+    });
+    vi.mocked(useProjects).mockReturnValue([inboxProject, folderProject]);
+    vi.mocked(useQuietThreadShells).mockReturnValue([
+      idleInboxThread,
+      running("inbox-working", inboxProject.id),
+      running("folder-working", folderProject.id),
+    ]);
+    vi.mocked(useThreadRouteTarget).mockReturnValue(null);
+    vi.mocked(useHandleNewThread).mockReturnValue({
+      activeDraftThread: null,
+      activeThread: null,
+      defaultProjectRef: { environmentId: inboxProject.environmentId, projectId: inboxProject.id },
+      defaultProjectFallbackReady: true,
+      handleNewThread: vi.fn().mockResolvedValue(null),
+      routeDraftId: null,
+      routeThreadRef: null,
+    });
+    stack.defer(() => {
+      vi.mocked(useProjects).mockReset();
+      vi.mocked(useQuietThreadShells).mockReset();
+      vi.mocked(useThreadRouteTarget).mockReset();
+    });
+
+    await using screen = await render(
+      <SidebarProvider>
+        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+      </SidebarProvider>,
+    );
+
+    await expect.element(screen.getByRole("button", { name: /^Working\s*1$/ })).toBeVisible();
+    const folders = screen.getByTestId("sidebar-project-folders");
+    await expect.element(folders.getByText("folder-project")).toBeVisible();
+    await expect.element(folders.getByText("folder-working")).toBeVisible();
+    expect(folders.element().textContent).not.toContain("inbox-idle");
+    const inboxRow = screen.container.querySelector('[data-thread-item$="inbox-idle"]')!;
+    expect(
+      inboxRow.compareDocumentPosition(folders.element()) & Node.DOCUMENT_POSITION_FOLLOWING,
+      "folders sit below the inbox",
+    ).toBeTruthy();
   });
 });

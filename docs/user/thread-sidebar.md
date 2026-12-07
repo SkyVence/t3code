@@ -49,6 +49,8 @@ On web and desktop, drag a thread in **Active** to change its position. When a t
 
 Enable **Settings → Labs → Boring sidebar (group by project)** on web, desktop, or mobile (per device) to group active threads into collapsible project folders. Pinned threads stay above; Snoozed and Settled stay below. In this mode, the Working section and active thread reordering are disabled (dragging a thread onto the composer on web/desktop still works).
 
+To fold just some projects, leave that setting off and choose **Show project as folder** from a thread's menu on web or desktop. That project's active threads, including running ones, move into a folder below Active, while everything else keeps the usual sections. Choose **Show project in inbox** from the folder's or a thread's menu to undo it.
+
 ## Settle, snooze, and archive
 
 | Action      | When to use          | Effect                                                                                                                                         |

@@ -26,6 +26,7 @@ import {
   sortPinnedThreadsForSidebar,
   shouldNavigateAfterThreadPark,
   type SidebarListItem,
+  sidebarMarkerId,
   type SidebarListMarker,
   type SidebarSection,
   resolveSidebarDropVerb,
@@ -592,6 +593,26 @@ describe("Working shelf (beta)", () => {
         activeOrder: ["a1", "a2", "p1"],
       });
       expect(resolveSidebarDropVerb("active", "working")).toBeNull();
+    });
+
+    it("never drops into the project folders below the inbox, and keeps them out of its order", () => {
+      const withFolders: readonly SidebarListItem[] = [
+        marker("pinned-header"),
+        marker("pinned-divider"),
+        row("a1", "active"),
+        row("a2", "active"),
+        marker("project-folders"),
+        marker("settled-header"),
+        row("s1", "settled"),
+      ];
+      expect(resolveSidebarDropTarget(withFolders, "a1", sidebarMarkerId("project-folders"))).toBe(
+        null,
+      );
+      expect(resolveSidebarDropTarget(withFolders, "s1", "a2")).toEqual({
+        section: "active",
+        pinnedOrder: [],
+        activeOrder: ["a1", "s1", "a2"],
+      });
     });
 
     describe("reordering with cached offline configuration", () => {

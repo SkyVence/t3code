@@ -24403,5 +24403,8 @@
         "other": ["Importar ", ["count"], " proyectos y sus hilos"]
       }
     ]
-  ]
+  ],
+  "6b2fc3880a7bda91": "No se pudo actualizar la barra lateral",
+  "56f89f1a057f7657": "Mostrar el proyecto en la bandeja de entrada",
+  "f2ad7d7e82ae5755": "Mostrar el proyecto como carpeta"
 }
