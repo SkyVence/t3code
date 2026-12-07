@@ -101,6 +101,14 @@ export function loadRepoEnv({
   };
 }
 
+/**
+ * The GitHub repository whose releases a server or desktop build updates from: an explicit
+ * `T3CODE_RELEASE_REPOSITORY`, else the repository building it in CI. Empty means upstream.
+ */
+export function resolveReleaseRepository(env: Environment): string {
+  return env.T3CODE_RELEASE_REPOSITORY?.trim() || env.GITHUB_REPOSITORY?.trim() || "";
+}
+
 function resolvePublicConfig(...sources: readonly Environment[]): T3CodePublicConfig {
   return {
     clerkPublishableKey: firstNonEmpty(
