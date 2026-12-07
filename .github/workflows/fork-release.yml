@@ -11,7 +11,8 @@ name: Fork release
 # - Variables T3CODE_CLERK_PUBLISHABLE_KEY, T3CODE_CLERK_JWT_TEMPLATE, T3CODE_RELAY_URL and
 #   optionally T3CODE_CLERK_CLI_OAUTH_CLIENT_ID: the public T3 Connect identifiers from
 #   .env.example. Without them T3 Connect is off in the build, so the run refuses to publish.
-# - Variable FORK_UPSTREAM_BRANCH (optional): an upstream branch merged after the nightly.
+# - Variable FORK_UPSTREAM_BRANCH (optional): an upstream branch merged before the nightly.
+# - Issues enabled: a run that needs a person opens one, labeled fork-release.
 #
 # A merge conflict outside the translation catalogs stops the run and opens an issue.
 
@@ -143,12 +144,14 @@ jobs:
           git remote add upstream "$UPSTREAM_URL"
           git config remote.upstream.promisor true
           git config remote.upstream.partialclonefilter blob:none
-          git fetch -q --no-tags --filter=blob:none upstream "refs/tags/$NIGHTLY_TAG:refs/upstream/nightly"
-          merge refs/upstream/nightly "Merge upstream $NIGHTLY_TAG" || { echo "CONFLICT_WITH=$NIGHTLY_TAG" >> "$GITHUB_ENV"; exit 1; }
+          # The branch first: it merges upstream main on its own, so its conflict fixes come along and
+          # the nightly usually adds little after it.
           if [[ -n "$UPSTREAM_BRANCH" ]]; then
             git fetch -q --no-tags --filter=blob:none upstream "$BRANCH_SHA:refs/upstream/branch"
             merge refs/upstream/branch "Merge upstream $UPSTREAM_BRANCH" || { echo "CONFLICT_WITH=$UPSTREAM_BRANCH" >> "$GITHUB_ENV"; exit 1; }
           fi
+          git fetch -q --no-tags --filter=blob:none upstream "refs/tags/$NIGHTLY_TAG:refs/upstream/nightly"
+          merge refs/upstream/nightly "Merge upstream $NIGHTLY_TAG" || { echo "CONFLICT_WITH=$NIGHTLY_TAG" >> "$GITHUB_ENV"; exit 1; }
           git log --oneline -3
 
       - name: Resolve release version
