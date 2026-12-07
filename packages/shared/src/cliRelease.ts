@@ -3,7 +3,14 @@ import * as Schema from "effect/Schema";
 
 import { compareSemverVersions } from "./semver.ts";
 
-const CLI_RELEASE_REPOSITORY = "pingdotgg/t3code";
+declare const __T3CODE_BUILD_RELEASE_REPOSITORY__: string | undefined;
+
+// Server and desktop builds bake the repository that published them, so a fork's releases update
+// from the fork. Other bundles and unconfigured builds read the upstream releases.
+const CLI_RELEASE_REPOSITORY =
+  (typeof __T3CODE_BUILD_RELEASE_REPOSITORY__ === "undefined"
+    ? ""
+    : __T3CODE_BUILD_RELEASE_REPOSITORY__.trim()) || "pingdotgg/t3code";
 export const CLI_RELEASES_PAGE_URL = `https://github.com/${CLI_RELEASE_REPOSITORY}/releases`;
 export const CLI_RELEASE_CHECKSUMS_FILE = "SHA256SUMS";
 export const CLI_RELEASE_BASE_URL_ENV = "T3CODE_RELEASE_BASE_URL";

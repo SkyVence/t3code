@@ -1,0 +1,284 @@
+name: Fork release
+
+# Keeps a fork's main on the newest upstream nightly (plus an optional upstream branch such as a
+# redesign), then publishes a Linux x64 nightly release in the fork: the desktop AppImage with its
+# update feed and the `t3` CLI archive. Builds bake this repository as their update source, so the
+# desktop app and `t3 update` (including Update everything in the app) update from the fork.
+#
+# Setup, in the fork:
+# - Secret FORK_SYNC_DEPLOY_KEY: private half of a deploy key with write access. The workflow token
+#   cannot push merges that touch workflow files; a deploy key can.
+# - Variables T3CODE_CLERK_PUBLISHABLE_KEY, T3CODE_CLERK_JWT_TEMPLATE, T3CODE_RELAY_URL and
+#   optionally T3CODE_CLERK_CLI_OAUTH_CLIENT_ID: the public T3 Connect identifiers from
+#   .env.example. Without them T3 Connect is off in the build, so the run refuses to publish.
+# - Variable FORK_UPSTREAM_BRANCH (optional): an upstream branch merged after the nightly.
+#
+# A merge conflict outside the translation catalogs stops the run and opens an issue.
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Build and publish even when nothing changed"
+        type: boolean
+        default: false
+
+concurrency:
+  group: fork-release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  UPSTREAM_URL: https://github.com/pingdotgg/t3code.git
+  UPSTREAM_BRANCH: ${{ vars.FORK_UPSTREAM_BRANCH }}
+
+jobs:
+  check:
+    name: Check for upstream changes
+    if: github.repository != 'pingdotgg/t3code'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      build: ${{ steps.check.outputs.build }}
+      nightly_tag: ${{ steps.check.outputs.nightly_tag }}
+      branch_sha: ${{ steps.check.outputs.branch_sha }}
+    steps:
+      - id: check
+        name: Compare upstream with the last fork release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          FORCE: ${{ inputs.force }}
+        run: |
+          set -euo pipefail
+          nightly_tag="$(git ls-remote --tags --refs "$UPSTREAM_URL" 'v*-nightly.*' | awk -F/ '{print $3}' | sort -V | tail -1)"
+          branch_sha=""
+          if [[ -n "$UPSTREAM_BRANCH" ]]; then
+            branch_sha="$(git ls-remote "$UPSTREAM_URL" "refs/heads/$UPSTREAM_BRANCH" | cut -f1)"
+            [[ -n "$branch_sha" ]] || { echo "::error::Upstream branch $UPSTREAM_BRANCH not found."; exit 1; }
+          fi
+          main_sha="$(git ls-remote "$GITHUB_SERVER_URL/$GH_REPO.git" refs/heads/main | cut -f1)"
+          latest_tag="$(gh release list --exclude-drafts --limit 50 --json tagName -q '.[].tagName' | grep -E '^v.*-nightly\.' | sort -V | tail -1 || true)"
+          stamp=""
+          if [[ -n "$latest_tag" ]]; then
+            stamp="$(gh release view "$latest_tag" --json body -q .body | sed -n 's/^<!-- fork-release \(.*\) -->$/\1/p')"
+          fi
+          want="nightly=$nightly_tag branch=$branch_sha"
+          echo "Upstream: $want. Last release: ${latest_tag:-none} (${stamp:-no stamp}). main: $main_sha"
+          build=true
+          if [[ "$FORCE" != "true" && "$stamp" == "$want main=$main_sha" ]]; then
+            build=false
+          fi
+          {
+            echo "build=$build"
+            echo "nightly_tag=$nightly_tag"
+            echo "branch_sha=$branch_sha"
+          } >> "$GITHUB_OUTPUT"
+
+  release:
+    name: Merge, build and publish
+    needs: check
+    if: needs.check.outputs.build == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    permissions:
+      contents: write
+      actions: write
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      NIGHTLY_TAG: ${{ needs.check.outputs.nightly_tag }}
+      BRANCH_SHA: ${{ needs.check.outputs.branch_sha }}
+      T3CODE_CLERK_PUBLISHABLE_KEY: ${{ vars.T3CODE_CLERK_PUBLISHABLE_KEY }}
+      T3CODE_CLERK_JWT_TEMPLATE: ${{ vars.T3CODE_CLERK_JWT_TEMPLATE }}
+      T3CODE_CLERK_CLI_OAUTH_CLIENT_ID: ${{ vars.T3CODE_CLERK_CLI_OAUTH_CLIENT_ID }}
+      T3CODE_RELAY_URL: ${{ vars.T3CODE_RELAY_URL }}
+      T3CODE_RELEASE_REPOSITORY: ${{ github.repository }}
+      T3CODE_DESKTOP_UPDATE_REPOSITORY: ${{ github.repository }}
+    steps:
+      - name: Require the T3 Connect identifiers
+        run: |
+          if [[ -z "$T3CODE_CLERK_PUBLISHABLE_KEY" || -z "$T3CODE_RELAY_URL" ]]; then
+            echo "::error::Set the T3CODE_CLERK_PUBLISHABLE_KEY and T3CODE_RELAY_URL repository variables; builds without them have T3 Connect off."
+            exit 1
+          fi
+
+      # The vendored .repos tree holds orphaned gitlinks that actions/checkout's cleanup trips on,
+      # and pushes go through the deploy key, so check out by hand.
+      - name: Checkout main
+        env:
+          DEPLOY_KEY: ${{ secrets.FORK_SYNC_DEPLOY_KEY }}
+        run: |
+          set -euo pipefail
+          [[ -n "$DEPLOY_KEY" ]] || { echo "::error::Set the FORK_SYNC_DEPLOY_KEY secret."; exit 1; }
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/fork_sync
+          chmod 600 ~/.ssh/fork_sync
+          ssh-keyscan -t ed25519 github.com >> ~/.ssh/known_hosts 2>/dev/null
+          git config --global core.sshCommand "ssh -i ~/.ssh/fork_sync -o IdentitiesOnly=yes"
+          git config --global user.name "fork-release[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git init -q .
+          git remote add origin "git@github.com:$GH_REPO.git"
+          git fetch -q --filter=blob:none --tags origin main
+          git sparse-checkout set --no-cone '/*' '!/.repos/'
+          git checkout -q -B main FETCH_HEAD
+          echo "MAIN_BEFORE=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+
+      - name: Merge upstream
+        run: |
+          set -euo pipefail
+          merge() {
+            if ! git merge --no-edit -m "$2" "$1"; then
+              python3 .github/scripts/fork-resolve-translations.py || { git merge --abort; return 1; }
+              git commit --no-edit -q
+            fi
+          }
+          # Upstream objects the fork lacks are fetched lazily from upstream, a second promisor.
+          git remote add upstream "$UPSTREAM_URL"
+          git config remote.upstream.promisor true
+          git config remote.upstream.partialclonefilter blob:none
+          git fetch -q --no-tags --filter=blob:none upstream "refs/tags/$NIGHTLY_TAG:refs/upstream/nightly"
+          merge refs/upstream/nightly "Merge upstream $NIGHTLY_TAG" || { echo "CONFLICT_WITH=$NIGHTLY_TAG" >> "$GITHUB_ENV"; exit 1; }
+          if [[ -n "$UPSTREAM_BRANCH" ]]; then
+            git fetch -q --no-tags --filter=blob:none upstream "$BRANCH_SHA:refs/upstream/branch"
+            merge refs/upstream/branch "Merge upstream $UPSTREAM_BRANCH" || { echo "CONFLICT_WITH=$UPSTREAM_BRANCH" >> "$GITHUB_ENV"; exit 1; }
+          fi
+          git log --oneline -3
+
+      - name: Resolve release version
+        run: |
+          set -euo pipefail
+          # One upstream nightly can yield several fork builds: append a two-digit build number, so
+          # v1.2.3-nightly.20261207.5864 becomes v1.2.3-nightly.20261207.586400, then 586401. Fork
+          # builds sort just above the nightly they carry, so mobile clients reading upstream do not
+          # flag them as outdated.
+          base="${NIGHTLY_TAG#v}"
+          prefix="${base%.*}"
+          number="${base##*.}"
+          builds="$(git tag -l "v${prefix}.${number}??" | wc -l)"
+          version="$(printf '%s.%s%02d' "$prefix" "$number" "$builds")"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "Fork release $version"
+
+      - name: Setup dependencies
+        uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --filter=t3... --filter=@t3tools/web... --filter=@t3tools/desktop... --filter=@t3tools/scripts...
+
+      - name: Format resolved translation catalogs
+        run: |
+          set -euo pipefail
+          vp fmt apps/*/src/i18n/translations/*.json
+          if ! git diff --quiet; then
+            git commit -qam "chore(i18n): format merged translation catalogs"
+          fi
+
+      - name: Install Linux build packages
+        run: sudo apt-get update && sudo apt-get install -y libsecret-1-dev pkg-config patchelf imagemagick
+
+      - name: Align package versions to release version
+        run: node scripts/update-release-package-versions.ts "$VERSION"
+
+      - name: Build JS bundle
+        env:
+          T3CODE_TELEMETRY_CHANNEL: dev
+        run: vp run build:desktop:bundle
+
+      - name: Build resource monitor
+        run: |
+          set -euo pipefail
+          cargo build --locked --release --manifest-path native/resource-monitor/Cargo.toml --target x86_64-unknown-linux-gnu
+          install -D native/resource-monitor/target/x86_64-unknown-linux-gnu/release/t3-resource-monitor \
+            "$RUNNER_TEMP/cli-resource-monitor/linux-x64/t3-resource-monitor"
+
+      - name: Build CLI archive
+        run: |
+          set -euo pipefail
+          node scripts/apply-web-brand-assets.ts nightly apps/server/dist/client
+          node apps/server/scripts/cli.ts build-exe --verbose
+          node scripts/build-cli-archive.ts --platform linux --arch x64 --version "$VERSION" \
+            --resource-monitor-dir "$RUNNER_TEMP/cli-resource-monitor" --output-dir release-cli
+          node scripts/smoke-cli-archive.ts --archive release-cli/* --expect-version "$VERSION"
+
+      - name: Build desktop artifact
+        env:
+          T3CODE_DESKTOP_REUSE_RESOURCE_MONITOR: true
+        run: |
+          node scripts/build-desktop-artifact.ts --platform linux --target AppImage --arch x64 \
+            --build-version "$VERSION" --skip-build --output-dir release-desktop --verbose
+
+      # A build missing the identifiers still runs, with T3 Connect quietly off.
+      - name: Verify T3 Connect is baked in
+        run: |
+          set -euo pipefail
+          tar -xzf release-cli/t3-*-linux-x64.tar.gz -C "$RUNNER_TEMP"
+          grep -qaF "$T3CODE_CLERK_PUBLISHABLE_KEY" "$RUNNER_TEMP"/t3-*-linux-x64/t3 || { echo "::error::The CLI lacks the Clerk key."; exit 1; }
+          appimage="$(ls release-desktop/*.AppImage | head -1)"
+          (cd "$RUNNER_TEMP" && "$GITHUB_WORKSPACE/$appimage" --appimage-extract resources/app.asar >/dev/null)
+          grep -qaF "$T3CODE_CLERK_PUBLISHABLE_KEY" "$RUNNER_TEMP/squashfs-root/resources/app.asar" || { echo "::error::The desktop app lacks the Clerk key."; exit 1; }
+          ls release-desktop/nightly-linux.yml
+
+      - name: Push main and publish the release
+        run: |
+          set -euo pipefail
+          (cd release-cli && sha256sum t3-*.tar.gz > SHA256SUMS)
+          git push origin main
+          upstream_line="Upstream nightly: [$NIGHTLY_TAG](https://github.com/pingdotgg/t3code/releases/tag/$NIGHTLY_TAG)"
+          if [[ -n "$UPSTREAM_BRANCH" ]]; then
+            upstream_line+=$'\n'"Upstream branch: \`$UPSTREAM_BRANCH\` at ${BRANCH_SHA:0:10}"
+          fi
+          printf '%s\n\nFork main: %s\n\n<!-- fork-release nightly=%s branch=%s main=%s -->\n' \
+            "$upstream_line" "$(git rev-parse HEAD)" "$NIGHTLY_TAG" "$BRANCH_SHA" "$(git rev-parse HEAD)" > notes.md
+          shopt -s nullglob
+          gh release create "v$VERSION" --target "$(git rev-parse HEAD)" --prerelease \
+            --title "T3 Code fork $VERSION" --notes-file notes.md \
+            release-desktop/*.AppImage release-desktop/*.blockmap release-desktop/nightly-linux.yml \
+            release-cli/t3-*.tar.gz release-cli/SHA256SUMS
+
+      # Nightly installs fall back to this pointer when releases.atom does not name the newest nightly.
+      - name: Point the update feed at this release
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO/releases/tags/v$VERSION" --jq '{tag_name, name, body}' > nightly.json
+          gh release view update-feed > /dev/null 2>&1 ||
+            gh release create update-feed --prerelease --latest=false --title "Update feed" \
+              --notes "The desktop updater reads this release to find the newest nightly. Do not delete it."
+          gh release upload update-feed nightly.json --clobber
+          gh release edit update-feed --draft=false --prerelease --latest=false
+
+      # Upstream workflows arrive with every merge and expect upstream's runners and secrets.
+      - name: Keep only this workflow enabled
+        if: always()
+        run: |
+          gh workflow list --all --json path,state -q '.[] | select(.state == "active") | .path' |
+            grep -vx '.github/workflows/fork-release.yml' |
+            while read -r path; do gh workflow disable "$(basename "$path")" || true; done
+
+      - name: Report a sync that needs help
+        if: failure()
+        run: |
+          title="Fork release failed"
+          body="Run: $GITHUB_SERVER_URL/$GH_REPO/actions/runs/$GITHUB_RUN_ID"
+          if [[ -n "${CONFLICT_WITH:-}" ]]; then
+            title="Fork sync conflict with $CONFLICT_WITH"
+            body+=$'\n\nMerging '"$CONFLICT_WITH"' into main conflicts outside the translation catalogs. Merge it into main by hand (or ask an agent), push, and the next run publishes.'
+          fi
+          existing="$(gh issue list --state open --label fork-release --json number -q '.[0].number' || true)"
+          if [[ -n "$existing" ]]; then
+            gh issue comment "$existing" --body "$title. $body"
+          else
+            gh label create fork-release --color B60205 --force > /dev/null || true
+            gh issue create --label fork-release --title "$title" --body "$body"
+          fi
+
+      - name: Close the sync issue
+        if: success()
+        run: |
+          gh issue list --state open --label fork-release --json number -q '.[].number' |
+            while read -r number; do gh issue close "$number" --comment "Published v$VERSION."; done
