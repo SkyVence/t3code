@@ -2,8 +2,10 @@ name: Fork release
 
 # Keeps a fork's main on the newest upstream nightly (plus an optional upstream branch such as a
 # redesign), then publishes a Linux x64 nightly release in the fork: the desktop AppImage with its
-# update feed and the `t3` CLI archive. Builds bake this repository as their update source, so the
-# desktop app and `t3 update` (including Update everything in the app) update from the fork.
+# update feed and the `t3` CLI archive. A follow-up job cross-builds the Windows x64 NSIS installer
+# and its CLI archive on the same Linux runner and attaches them to that release; a Windows failure
+# never blocks the Linux nightly. Builds bake this repository as their update source, so the desktop
+# app and `t3 update` (including Update everything in the app) update from the fork.
 #
 # Setup, in the fork:
 # - Secret FORK_SYNC_DEPLOY_KEY: private half of a deploy key with write access. The workflow token
@@ -86,6 +88,8 @@ jobs:
     if: needs.check.outputs.build == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 120
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     permissions:
       contents: write
       actions: write
@@ -155,6 +159,7 @@ jobs:
           git log --oneline -3
 
       - name: Resolve release version
+        id: version
         run: |
           set -euo pipefail
           # One upstream nightly can yield several fork builds: append a two-digit build number, so
@@ -167,6 +172,7 @@ jobs:
           builds="$(git tag -l "v${prefix}.${number}??" | wc -l)"
           version="$(printf '%s.%s%02d' "$prefix" "$number" "$builds")"
           echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "Fork release $version"
 
       - name: Setup dependencies
@@ -208,6 +214,15 @@ jobs:
           node scripts/build-cli-archive.ts --platform linux --arch x64 --version "$VERSION" \
             --resource-monitor-dir "$RUNNER_TEMP/cli-resource-monitor" --output-dir release-cli
           node scripts/smoke-cli-archive.ts --archive release-cli/* --expect-version "$VERSION"
+
+      # The Windows job embeds this archive as the WSL runtime in the NSIS installer.
+      - name: Upload Linux CLI archive for the Windows build
+        uses: actions/upload-artifact@v7
+        with:
+          name: cli-linux-x64
+          path: release-cli/t3-*-linux-x64.tar.gz
+          if-no-files-found: error
+          compression-level: 0
 
       - name: Build desktop artifact
         env:
@@ -285,3 +300,127 @@ jobs:
         run: |
           gh issue list --state open --label fork-release --json number -q '.[].number' |
             while read -r number; do gh issue close "$number" --comment "Published v$VERSION."; done
+
+  # Everything above publishes the Linux nightly. This job cross-builds Windows x64 on the same
+  # Linux runner and attaches the artifacts to that release. It runs after the release exists, so
+  # a Windows-only failure leaves the Linux nightly published and opens an issue instead.
+  windows:
+    name: Build and attach Windows x64
+    needs: release
+    if: needs.release.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    permissions:
+      contents: write
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ needs.release.outputs.version }}
+      T3CODE_CLERK_PUBLISHABLE_KEY: ${{ vars.T3CODE_CLERK_PUBLISHABLE_KEY }}
+      T3CODE_CLERK_JWT_TEMPLATE: ${{ vars.T3CODE_CLERK_JWT_TEMPLATE }}
+      T3CODE_CLERK_CLI_OAUTH_CLIENT_ID: ${{ vars.T3CODE_CLERK_CLI_OAUTH_CLIENT_ID }}
+      T3CODE_RELAY_URL: ${{ vars.T3CODE_RELAY_URL }}
+      T3CODE_RELEASE_REPOSITORY: ${{ github.repository }}
+      T3CODE_DESKTOP_UPDATE_REPOSITORY: ${{ github.repository }}
+    steps:
+      # The NSIS installer embeds the Linux CLI archive as its WSL runtime.
+      - name: Download the Linux CLI archive
+        uses: actions/download-artifact@v8
+        with:
+          name: cli-linux-x64
+          path: wsl-runtime
+
+      # The release job pushed the merge, so main holds the tree this build packages.
+      - name: Checkout main
+        run: |
+          set -euo pipefail
+          git init -q .
+          git remote add origin "$GITHUB_SERVER_URL/$GH_REPO.git"
+          git fetch -q --filter=blob:none origin main
+          git sparse-checkout set --no-cone '/*' '!/.repos/'
+          git checkout -q FETCH_HEAD
+
+      - name: Setup dependencies
+        uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --filter=t3... --filter=@t3tools/web... --filter=@t3tools/desktop... --filter=@t3tools/scripts...
+
+      # cargo-xwin links the resource monitor against the MSVC SDK on Linux, and zip writes the
+      # Windows CLI archive.
+      - name: Install Windows cross-build tools
+        run: |
+          sudo apt-get update && sudo apt-get install -y zip
+          rustup target add x86_64-pc-windows-msvc
+
+      - name: Install cargo-xwin
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-xwin@0.23.1
+
+      - name: Align package versions to release version
+        run: node scripts/update-release-package-versions.ts "$VERSION"
+
+      - name: Build JS bundle
+        env:
+          T3CODE_TELEMETRY_CHANNEL: dev
+        run: vp run build:desktop:bundle
+
+      - name: Build Windows resource monitor
+        run: |
+          set -euo pipefail
+          cargo xwin build --locked --release --manifest-path native/resource-monitor/Cargo.toml \
+            --target x86_64-pc-windows-msvc
+          install -D native/resource-monitor/target/x86_64-pc-windows-msvc/release/t3-resource-monitor.exe \
+            "$RUNNER_TEMP/cli-resource-monitor/win32-x64/t3-resource-monitor.exe"
+
+      - name: Build Windows CLI archive
+        run: |
+          set -euo pipefail
+          node scripts/apply-web-brand-assets.ts nightly apps/server/dist/client
+          node apps/server/scripts/cli.ts build-exe --target win-x64 --verbose
+          node scripts/build-cli-archive.ts --platform win --arch x64 --version "$VERSION" \
+            --resource-monitor-dir "$RUNNER_TEMP/cli-resource-monitor" --output-dir release-cli-win
+
+      - name: Build Windows desktop artifact
+        env:
+          T3CODE_DESKTOP_REUSE_RESOURCE_MONITOR: true
+        run: |
+          node scripts/build-desktop-artifact.ts --platform win --target nsis --arch x64 \
+            --build-version "$VERSION" --skip-build --keep-stage --output-dir release-desktop-win \
+            --wsl-runtime wsl-runtime/t3-*-linux-x64.tar.gz --verbose
+
+      # A build missing the identifiers still runs, with T3 Connect quietly off. The per-arch
+      # unpacked app only exists in the kept stage; electron-builder's output dir gets the files.
+      - name: Verify the Windows build
+        run: |
+          set -euo pipefail
+          unzip -q release-cli-win/t3-*-win32-x64.zip -d "$RUNNER_TEMP"
+          grep -qaF "$T3CODE_CLERK_PUBLISHABLE_KEY" "$RUNNER_TEMP"/t3-*-win32-x64/t3.exe || { echo "::error::The Windows CLI lacks the Clerk key."; exit 1; }
+          unpacked="$(ls -d "${TMPDIR:-/tmp}"/t3code-desktop-win-stage-*/app/dist/win-unpacked)"
+          grep -qaF "$T3CODE_CLERK_PUBLISHABLE_KEY" "$unpacked/resources/app.asar" || { echo "::error::The Windows app lacks the Clerk key."; exit 1; }
+          ls release-desktop-win/*.exe release-desktop-win/nightly.yml
+
+      - name: Attach Windows assets to the release
+        run: |
+          set -euo pipefail
+          (cd release-cli-win && sha256sum t3-*-win32-x64.zip) > SHA256SUMS-win32-x64
+          shopt -s nullglob
+          gh release upload "v$VERSION" \
+            release-desktop-win/*.exe release-desktop-win/*.blockmap release-desktop-win/nightly.yml \
+            release-cli-win/*.zip SHA256SUMS-win32-x64 --clobber
+          gh release view "v$VERSION" --json assets -q '.assets[].name'
+
+      - name: Report a failed Windows build
+        if: failure()
+        run: |
+          set -euo pipefail
+          title="Fork Windows build failed for v$VERSION"
+          body="The Linux nightly for v$VERSION is published; the Windows build failed. Run: $GITHUB_SERVER_URL/$GH_REPO/actions/runs/$GITHUB_RUN_ID"
+          existing="$(gh issue list --state open --label fork-release --json number -q '.[0].number' || true)"
+          if [[ -n "$existing" ]]; then
+            gh issue comment "$existing" --body "$title. $body"
+          else
+            gh label create fork-release --color B60205 --force > /dev/null || true
+            gh issue create --label fork-release --title "$title" --body "$body"
+          fi
