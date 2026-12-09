@@ -16995,14 +16995,6 @@
     " med dikteringsåtkomst för att fortsätta."
   ],
   "1d33877ef8ea3559": "Försök läsa in API-nyckeln igen",
-  "ac17621b48da9bb1": [
-    "Uppdatera ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " för att använda diktering med OpenRouter."
-  ],
   "d7acad5dde4c1d1b": "Söker efter en API-nyckel…",
   "8257030da7a4ad4e": "Modell",
   "e3202f9db28aaf1c": [
@@ -24382,7 +24374,6 @@
     ["environment"],
     " din inspelning till den konfigurerade anpassade slutpunkten."
   ],
-  "e3051d2f739236da": "Gränser",
   "220f6bed6351bfc5": "Ange nyckeln igen för den nya URL:en.",
   "e80a38cee0a0fa8b": "Ta bort anpassad diktering?",
   "2688388da1e61c69": "Hantera anpassad diktering",
@@ -24404,13 +24395,26 @@
     },
     "."
   ],
-  "e12429ce0cec3dc3": "Bas-URL för en OpenAI-kompatibel server, inklusive versionssökvägen. Ljud skickas till dess /audio/transcriptions-rutt. Använd https om inte slutpunkten finns i ett nätverk du litar på.",
   "242717485ad57422": "Ange en http- eller https-URL.",
-  "462923364881e9ec": "Öppna panelerna för pull requests och ändringar proaktivt",
-  "56062c5f1d431941": "Öppna den länkade pull requesten, eller Ändringar för större ändringar.",
-  "361b316b31b4a775": "Hantera slutpunkt",
-  "93474526da6eff5e": "proaktivt öppna automatiskt diff pull request pr högerpanel agent slutförd arbetsträd diff 3 filer 50 rader",
   "6b2fc3880a7bda91": "Det gick inte att uppdatera sidofältet",
   "56f89f1a057f7657": "Visa projektet i inkorgen",
-  "f2ad7d7e82ae5755": "Visa projektet som mapp"
+  "f2ad7d7e82ae5755": "Visa projektet som mapp",
+  "46584a63459697ea": "Custom endpoint",
+  "be36b30ca3c2b6a6": [
+    "Every device connected to ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " sees this name."
+  ],
+  "01335e078627544e": "An OpenAI-compatible base URL such as https://example.com/v1, or the full URL to post recordings to. Use https unless the endpoint is on a network you trust.",
+  "5499d39f2ec56029": [
+    "Recordings are posted to ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "d0f01651e96f01c9": "Sent as the model field. Leave blank if the endpoint doesn’t take one."
 }

@@ -346,7 +346,7 @@ it("updates the read-aloud missing-key warning after saving and removing a key",
   }
 });
 
-it("configures a custom OpenAI-compatible endpoint with its URL, model, and key", async () => {
+it("configures a custom endpoint with its URL, model, and key in one settings write", async () => {
   setup();
   const id = EnvironmentId.make("voice-host");
   const target = new PrimaryConnectionTarget({
@@ -410,11 +410,19 @@ it("configures a custom OpenAI-compatible endpoint with its URL, model, and key"
             .getByLabelText("Custom endpoint API key", { exact: true })
             .fill("custom-key");
           await dialog.getByLabelText("Model").fill("whisper-1");
+          await dialog.getByLabelText("Name").fill("Office Whisper");
           const endpoint = dialog.getByLabelText("Endpoint URL");
           await endpoint.fill("not-a-url");
           await expect.element(save).toBeDisabled();
           await expect.element(dialog.getByText("Enter an http or https URL.")).toBeVisible();
           await endpoint.fill("https://stt.example.com/v1");
+          await expect
+            .element(
+              dialog.getByText(
+                "Recordings are posted to https://stt.example.com/v1/audio/transcriptions",
+              ),
+            )
+            .toBeVisible();
           await expect
             .element(dialog.getByText("your endpoint at stt.example.com", { exact: false }))
             .toBeVisible();
@@ -428,16 +436,18 @@ it("configures a custom OpenAI-compatible endpoint with its URL, model, and key"
               input: {
                 patch: {
                   cloudSpeechCustomBaseUrl: "https://stt.example.com/v1",
+                  cloudSpeechCustomModel: "whisper-1",
+                  cloudSpeechCustomName: "Office Whisper",
                   cloudSpeechCredentials: { custom: "custom-key" },
                 },
               },
             },
           ]);
           expect(writes).toEqual([]);
-          expect(grantDestination()).toMatchObject({
+          expect(grantDestination()).toEqual({
+            kind: "cloud",
             provider: "custom",
             environmentId: "voice-host",
-            model: "whisper-1",
             endpoint: "https://stt.example.com/v1",
           });
         },
@@ -453,7 +463,6 @@ it("a grant for another endpoint asks for approval and writes no settings", asyn
     kind: "cloud",
     environmentId: EnvironmentId.make("voice-host"),
     provider: "custom",
-    model: "whisper-1",
     endpoint: "https://old.example.com/v1",
   });
   const id = EnvironmentId.make("voice-host");
@@ -551,7 +560,6 @@ it("changing a saved endpoint asks for the key again", async () => {
           await destination.click();
           await page.getByRole("option", { name: "Custom endpoint via Laptop" }).click();
           const dialog = page.getByRole("dialog");
-          await dialog.getByLabelText("Model").fill("whisper-1");
           const save = dialog.getByRole("button", { name: "Save and enable" });
           await expect.element(save).toBeEnabled();
           await dialog.getByLabelText("Endpoint URL").fill("https://other.example.com/v1");
@@ -596,7 +604,6 @@ it("a trailing slash alone keeps the saved endpoint in the grant", async () => {
       await page.getByRole("option", { name: "Custom endpoint via Laptop" }).click();
       const dialog = page.getByRole("dialog");
       await dialog.getByLabelText("Endpoint URL").fill("https://stt.example.com/v1/");
-      await dialog.getByLabelText("Model").fill("whisper-1");
       await dialog.getByRole("button", { name: "Save and enable" }).click();
       await expect.element(dialog).not.toBeInTheDocument();
       expect(persistedSettings).toEqual([]);
@@ -624,7 +631,6 @@ it("a new endpoint does not accept the saved key reference unchanged", async () 
       const dialog = page.getByRole("dialog");
       const reference = dialog.getByLabelText("Custom endpoint API key reference");
       await expect.element(reference).toHaveValue("op://Work/Voice/key");
-      await dialog.getByLabelText("Model").fill("whisper-1");
       await dialog.getByLabelText("Endpoint URL").fill("https://other.example.com/v1");
       const save = dialog.getByRole("button", { name: "Save and enable" });
       // The server drops a kept reference when the URL changes, so it is not a replacement.

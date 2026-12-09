@@ -15883,14 +15883,6 @@
     " 以继续。"
   ],
   "1d33877ef8ea3559": "重新加载 API 密钥",
-  "ac17621b48da9bb1": [
-    "请更新 ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " 以使用 OpenRouter 听写。"
-  ],
   "d7acad5dde4c1d1b": "正在检查 API 密钥…",
   "8257030da7a4ad4e": "模型",
   "e3202f9db28aaf1c": [
@@ -22914,7 +22906,6 @@
     " 上的端点。"
   ],
   "046dac7dee3b9d87": ["停止录音后，", ["environment"], " 会将录音发送到已配置的自定义端点。"],
-  "e3051d2f739236da": "限额",
   "220f6bed6351bfc5": "请为新 URL 重新输入密钥。",
   "e80a38cee0a0fa8b": "删除自定义听写？",
   "2688388da1e61c69": "管理自定义听写",
@@ -22936,13 +22927,26 @@
     },
     " 听写。"
   ],
-  "e12429ce0cec3dc3": "兼容 OpenAI 的服务器的基础 URL，包含版本路径。音频会发送到其 /audio/transcriptions 路由。除非端点位于你信任的网络中，否则请使用 https。",
   "242717485ad57422": "请输入 http 或 https URL。",
-  "462923364881e9ec": "自动打开 PR 与改动面板",
-  "56062c5f1d431941": "打开关联的 pull request，改动较大时打开“更改”。",
-  "361b316b31b4a775": "管理端点",
-  "93474526da6eff5e": "自动 自动打开 差异 pull request PR 右侧面板 智能体 完成 工作目录 差异 3 个文件 50 行",
   "6b2fc3880a7bda91": "无法更新侧边栏",
   "56f89f1a057f7657": "在收件箱中显示项目",
-  "f2ad7d7e82ae5755": "以文件夹显示项目"
+  "f2ad7d7e82ae5755": "以文件夹显示项目",
+  "46584a63459697ea": "Custom endpoint",
+  "be36b30ca3c2b6a6": [
+    "Every device connected to ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " sees this name."
+  ],
+  "01335e078627544e": "An OpenAI-compatible base URL such as https://example.com/v1, or the full URL to post recordings to. Use https unless the endpoint is on a network you trust.",
+  "5499d39f2ec56029": [
+    "Recordings are posted to ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "d0f01651e96f01c9": "Sent as the model field. Leave blank if the endpoint doesn’t take one."
 }

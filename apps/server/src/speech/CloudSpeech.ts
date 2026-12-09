@@ -19,6 +19,7 @@ import {
   type CloudSpeechProvider,
   EnvironmentSpeechTranscriptionResult,
   type SpeechTranscriptionOptions,
+  customSpeechTranscriptionsUrl,
 } from "@t3tools/contracts";
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 import { splitReadAloudSpans } from "@t3tools/shared/read-aloud";
@@ -295,23 +296,10 @@ function openRouterBody(model: string, audio: ArrayBuffer, language: string) {
   });
 }
 
-/** The transcriptions URL for a configured custom base URL, or null when it is unusable. */
-function customTranscriptionsUrl(baseUrl: string) {
-  let url: URL;
-  try {
-    url = new URL(baseUrl);
-  } catch {
-    return null;
-  }
-  if (url.search || url.hash || url.username || url.password) return null;
-  if (url.protocol !== "https:" && url.protocol !== "http:") return null;
-  return `${url.origin}${url.pathname.replace(/\/+$/, "")}/audio/transcriptions`;
-}
-
 /** The multipart body an OpenAI-compatible transcription server accepts. */
 function customBody(model: string, audio: ArrayBuffer, language: string) {
   const form = new FormData();
-  form.set("model", model);
+  if (model) form.set("model", model);
   if (language !== "auto") form.set("language", language);
   form.set("file", new Blob([audio], { type: "audio/wav" }), "dictation.wav");
   return HttpClientRequest.bodyFormData(form);
@@ -835,12 +823,16 @@ export const layer = Layer.effect(
         if (!source) return yield* new CloudSpeechError({ provider, reason: "missing-key" });
         if (provider === "openrouter" && (!model || !isModelId(model)))
           return yield* new CloudSpeechError({ provider, reason: "model-unavailable" });
-        // A custom grant names the base URL it consented to; audio never goes anywhere else.
-        const consentedUrl = Effect.map(settings.getSettings, ({ cloudSpeechCustomBaseUrl }) =>
-          endpoint === cloudSpeechCustomBaseUrl ? customTranscriptionsUrl(endpoint) : null,
+        // A custom grant names the URL it consented to; audio never goes anywhere else.
+        const consented = Effect.map(settings.getSettings, (current) =>
+          endpoint && endpoint === current.cloudSpeechCustomBaseUrl
+            ? customSpeechTranscriptionsUrl(endpoint)
+            : null,
         );
-        const customUrl = provider === "custom" ? yield* consentedUrl : null;
-        if (provider === "custom" && (!model || !customUrl))
+        const customUrl = provider === "custom" ? yield* consented : null;
+        const customModel =
+          provider === "custom" ? (yield* settings.getSettings).cloudSpeechCustomModel : "";
+        if (provider === "custom" && !customUrl)
           return yield* new CloudSpeechError({ provider, reason: "model-unavailable" });
         const samples = yield* Effect.try({
           try: () => decodeSpeechPcm(pcm),
@@ -867,7 +859,7 @@ export const layer = Layer.effect(
             : provider === "elevenlabs"
               ? elevenLabsAudioBody(audio, language, options)
               : provider === "custom"
-                ? customBody(model!, audio, language)
+                ? customBody(customModel, audio, language)
                 : audioBody(provider, audio, language, options),
         );
         const unavailable = () => new CloudSpeechError({ provider, reason: "unavailable" });
@@ -878,7 +870,7 @@ export const layer = Layer.effect(
             provider,
             reason: current ? "key-changed" : "missing-key",
           });
-        if (provider === "custom" && (yield* consentedUrl) !== customUrl)
+        if (provider === "custom" && (yield* consented) !== customUrl)
           return yield* new CloudSpeechError({ provider, reason: "model-unavailable" });
         const response = yield* execute(request).pipe(Effect.mapError(unavailable));
         if (response.status < 200 || response.status >= 300)

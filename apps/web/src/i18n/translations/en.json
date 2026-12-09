@@ -16849,14 +16849,6 @@
     " with dictation access to continue."
   ],
   "1d33877ef8ea3559": "Retry loading API key",
-  "ac17621b48da9bb1": [
-    "Update ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " to use OpenRouter dictation."
-  ],
   "d7acad5dde4c1d1b": "Checking for an API key…",
   "8257030da7a4ad4e": "Model",
   "e3202f9db28aaf1c": [
@@ -24193,7 +24185,6 @@
     ["environment"],
     " sends your recording to the custom endpoint configured on it."
   ],
-  "e3051d2f739236da": "Limits",
   "220f6bed6351bfc5": "Enter the key again for the new URL.",
   "e80a38cee0a0fa8b": "Remove custom dictation?",
   "2688388da1e61c69": "Manage custom dictation",
@@ -24215,13 +24206,26 @@
     },
     " dictation."
   ],
-  "e12429ce0cec3dc3": "Base URL of an OpenAI-compatible server, including the version path. Audio is sent to its /audio/transcriptions route. Use https unless the endpoint is on a network you trust.",
   "242717485ad57422": "Enter an http or https URL.",
-  "462923364881e9ec": "Open pull requests and changes panels proactively",
-  "56062c5f1d431941": "Open the linked pull request, or Changes for larger edits.",
-  "361b316b31b4a775": "Manage endpoint",
-  "93474526da6eff5e": "proactive automatically open diff pull request pr right panel agent completion working tree diff 3 files 50 lines",
   "6b2fc3880a7bda91": "Could not update the sidebar",
   "56f89f1a057f7657": "Show project in inbox",
-  "f2ad7d7e82ae5755": "Show project as folder"
+  "f2ad7d7e82ae5755": "Show project as folder",
+  "46584a63459697ea": "Custom endpoint",
+  "be36b30ca3c2b6a6": [
+    "Every device connected to ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " sees this name."
+  ],
+  "01335e078627544e": "An OpenAI-compatible base URL such as https://example.com/v1, or the full URL to post recordings to. Use https unless the endpoint is on a network you trust.",
+  "5499d39f2ec56029": [
+    "Recordings are posted to ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "d0f01651e96f01c9": "Sent as the model field. Leave blank if the endpoint doesn’t take one."
 }

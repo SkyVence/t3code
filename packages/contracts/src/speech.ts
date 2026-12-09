@@ -10,8 +10,8 @@ export const CloudSpeechApiKey = TrimmedNonEmptyString.check(
 );
 
 /**
- * The base URL of an OpenAI-compatible transcription server: empty until one is set, otherwise an
- * http(s) URL with no credentials, query, or hash. The server joins its /audio/transcriptions route.
+ * The custom endpoint URL: empty until one is set, otherwise an http(s) URL with no credentials,
+ * query, or hash. See `customSpeechTranscriptionsUrl` for where audio is posted.
  */
 export const CloudSpeechCustomBaseUrl = TrimmedString.check(
   Schema.isMaxLength(2048),
@@ -35,6 +35,29 @@ export const CloudSpeechCustomBaseUrl = TrimmedString.check(
   ),
 );
 
+/**
+ * Where custom endpoint audio is posted, or null for an unusable URL. A bare host or a path ending
+ * in a version segment (`/v1`, `/openai/v1`) is an OpenAI-compatible base URL and gets
+ * `/audio/transcriptions`; any other path is used as given.
+ */
+export function customSpeechTranscriptionsUrl(value: string): string | null {
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return null;
+  }
+  if (url.search || url.hash || url.username || url.password) return null;
+  if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+  const path = url.pathname.replace(/\/+$/, "");
+  const base = path === "" || /\/v\d+(?:alpha\d*|beta\d*)?$/i.test(path);
+  return `${url.origin}${path}${base ? "/audio/transcriptions" : ""}`;
+}
+
+/** The model a custom endpoint is asked for; empty sends no model field. */
+export const CloudSpeechCustomModel = TrimmedString.check(Schema.isMaxLength(160));
+export const CloudSpeechCustomName = TrimmedString.check(Schema.isMaxLength(64));
+
 export const CloudSpeechProvider = Schema.Literals([
   "openai",
   "xai",
@@ -57,6 +80,15 @@ export const CLOUD_SPEECH_PROVIDER_NAMES = {
   elevenlabs: "ElevenLabs",
   custom: "Custom endpoint",
 } as const;
+/** The provider's label, using the name an environment gave its custom endpoint. */
+export function cloudSpeechLabel(
+  provider: CloudSpeechProvider,
+  settings?: { readonly cloudSpeechCustomName?: string } | null,
+) {
+  return (
+    (provider === "custom" && settings?.cloudSpeechCustomName) || CLOUD_SPEECH_LABELS[provider]
+  );
+}
 /** Servers that predate OpenRouter report only the first two providers. */
 export const CloudSpeechKeys = Schema.Struct({
   openai: Schema.Boolean,

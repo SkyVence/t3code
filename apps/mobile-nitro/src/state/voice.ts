@@ -74,12 +74,15 @@ function cloudVoiceDestination(
   environmentId: EnvironmentId,
   provider: CloudSpeechProvider,
   model?: CloudSpeechModelId,
+  endpoint?: string,
 ): CloudVoiceDestination | null {
   if (provider === "openrouter") {
     return model ? { kind: "cloud", environmentId, provider, model } : null;
   }
-  // Custom endpoints are configured from web and desktop only.
-  if (provider === "custom") return null;
+  // A custom grant consents to the URL the environment had when it was chosen.
+  if (provider === "custom") {
+    return endpoint ? { kind: "cloud", environmentId, provider, endpoint } : null;
+  }
   return { kind: "cloud", environmentId, provider };
 }
 
@@ -87,6 +90,7 @@ export async function chooseVoiceDestination(
   environmentId: EnvironmentId | null,
   provider?: CloudSpeechProvider,
   model?: CloudSpeechModelId,
+  endpoint?: string,
 ): Promise<void> {
   choiceRevision++;
   // A failed change must not leave the old destination armed in this session.
@@ -95,7 +99,7 @@ export async function chooseVoiceDestination(
     environmentId === null
       ? null
       : provider
-        ? cloudVoiceDestination(environmentId, provider, model)
+        ? cloudVoiceDestination(environmentId, provider, model, endpoint)
         : { kind: "environment", environmentId };
   const grant: VoiceGrant | null = destination && { id: randomUUID(), destination };
   await writeVoiceGrant(grant);
@@ -106,10 +110,11 @@ export function pendingCloudVoiceChoice(
   id: EnvironmentId,
   provider: CloudSpeechProvider,
   model?: CloudSpeechModelId,
+  endpoint?: string,
 ): () => Promise<void> {
   const revision = ++choiceRevision;
   return async () => {
-    if (revision === choiceRevision) await chooseVoiceDestination(id, provider, model);
+    if (revision === choiceRevision) await chooseVoiceDestination(id, provider, model, endpoint);
   };
 }
 
@@ -199,6 +204,7 @@ function makeEnvironmentTranscriber(
 ) {
   const provider = cloud?.provider;
   const model = cloud?.provider === "openrouter" ? cloud.model : undefined;
+  const endpoint = cloud?.provider === "custom" ? cloud.endpoint : undefined;
   return createEnvironmentTranscriber({
     canSend,
     prepare: async (signal) => {
@@ -242,6 +248,7 @@ function makeEnvironmentTranscriber(
                 DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS,
                 canSend,
                 model,
+                endpoint,
               )
             : transcribeEnvironmentPcm(
                 prepared,
