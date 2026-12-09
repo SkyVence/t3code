@@ -1569,15 +1569,35 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
     background: var(--composer-banner-fill, transparent);
   }
 }
-/* Sections above the composer read as one list: a section after another starts where the rows
-   above it end, so every row keeps the same 28px pitch wherever its section begins. */
-:is([data-composer-stack-section], [data-chat-composer-request-host]:not(:empty))
-  ~ [data-composer-stack-section],
-:is([data-composer-stack-section], [data-chat-composer-request-host]:not(:empty))
-  ~ *
-  [data-composer-stack-section] {
+/* Sibling sections inside the same stack role (e.g. ThreadNow + Tasks) share one 28px pitch. */
+[data-composer-stack-section] ~ [data-composer-stack-section] {
   margin-top: calc(var(--spacing) * -1);
   padding-top: 0;
+}
+/* Distinct stack roles (ambient notices, active turn status, queued prompts) stay separated by an
+   inset hairline only when both roles have visible content. */
+[data-composer-stack-role]:has(
+    [data-composer-banner-surface="attached"],
+    [data-slot="composer-request-card"],
+    [data-chat-composer-tasks],
+    [data-thread-queue]
+  )
+  ~ [data-composer-stack-role]:has(
+    [data-composer-banner-surface="attached"],
+    [data-slot="composer-request-card"],
+    [data-chat-composer-tasks],
+    [data-thread-queue]
+  ) {
+  position: relative;
+  &::after {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    inset-block-start: 0;
+    inset-inline: calc(var(--spacing) * 3);
+    border-top: 1px solid var(--color-divider);
+    pointer-events: none;
+  }
 }
 @utility surface-app-panel {
   border: 1px solid
@@ -1795,8 +1815,16 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   box-shadow: var(--thumb-shadow, var(--raised-shadow));
 }
 
-/* Paint find results without changing rendered markdown or copied text. */
-::highlight(t3-thread-find) {
+/* A bare ::highlight rule makes every element compute a highlight style each time it restyles,
+   such as a reply under the pointer during a scroll. Each rule here sits under a marker that its
+   feature sets only while it paints. */
+
+/* Paint find results without changing rendered markdown or copied text. File find has its own
+   names and marker, so it and thread find can be open at the same time. */
+[data-thread-find-highlights]::highlight(t3-thread-find),
+[data-thread-find-highlights] ::highlight(t3-thread-find),
+[data-file-find-highlights]::highlight(t3-file-find),
+[data-file-find-highlights] ::highlight(t3-file-find) {
   color: var(--app-theme-search-match-foreground, oklch(0.216164 0.028283 77.423));
   background-color: var(--app-theme-search-match-background, oklch(0.915 0.11 85));
 
@@ -1806,7 +1834,10 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   }
 }
 
-::highlight(t3-thread-find-active) {
+[data-thread-find-highlights]::highlight(t3-thread-find-active),
+[data-thread-find-highlights] ::highlight(t3-thread-find-active),
+[data-file-find-highlights]::highlight(t3-file-find-active),
+[data-file-find-highlights] ::highlight(t3-file-find-active) {
   color: var(--app-theme-search-match-active-foreground, oklch(0.216164 0.028283 77.423));
   background-color: var(
     --app-theme-search-match-active-background,
@@ -1816,11 +1847,11 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 
 /* Read aloud keeps the text's own colour, so it stays legible under find matches on either theme.
    The tokens carry the theme because a highlight selector cannot take the dark variant. */
-::highlight(t3-read-aloud-block) {
+:root[data-read-aloud-highlights] ::highlight(t3-read-aloud-block) {
   background-color: var(--read-aloud-block);
 }
 
-::highlight(t3-read-aloud-word) {
+:root[data-read-aloud-highlights] ::highlight(t3-read-aloud-word) {
   background-color: var(--read-aloud-word);
 }
 
@@ -1833,7 +1864,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 }
 
 /* The word a click reads from while a reply is read aloud. */
-::highlight(t3-read-aloud-hover) {
+:root[data-read-aloud-highlights] ::highlight(t3-read-aloud-hover) {
   text-decoration-line: underline;
   text-decoration-thickness: 2px;
   text-decoration-color: var(--read-aloud-word);
@@ -2282,14 +2313,16 @@ html[data-theme-id]:not([data-theme-id=""]):not(.black-chrome) {
 }
 
 @layer base {
-  ::highlight(t3-assistant-citation) {
+  /* The cited reply carries the marker and the animated opacity. */
+  [data-citation-highlighted]::highlight(t3-assistant-citation),
+  [data-citation-highlighted] ::highlight(t3-assistant-citation) {
     background-color: color-mix(
       in oklab,
       var(--primary) calc(var(--assistant-citation-highlight-opacity) * 100%),
       transparent
     );
   }
-  ::highlight(t3-assistant-citation-comment) {
+  :root[data-citation-comment-highlights] ::highlight(t3-assistant-citation-comment) {
     background-color: color-mix(in oklab, var(--primary) 45%, transparent);
   }
   :root {
@@ -6270,7 +6303,7 @@ body {
   border-radius: var(--radius-card);
   padding: 0.75rem 0.875rem;
   scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--contrast-border) 78%, transparent) transparent;
+  scrollbar-color: var(--app-scrollbar-thumb) transparent;
 }
 
 .chat-markdown pre code {
@@ -6285,7 +6318,11 @@ body {
 
 .chat-markdown pre::-webkit-scrollbar-thumb {
   border-radius: 999px;
-  background: color-mix(in srgb, var(--contrast-border) 78%, transparent);
+  background: var(--app-scrollbar-thumb);
+}
+
+.chat-markdown pre::-webkit-scrollbar-thumb:hover {
+  background: var(--app-scrollbar-thumb-hover);
 }
 
 :is(.chat-markdown, .composer-tiptap) .chat-markdown-codeblock-header {

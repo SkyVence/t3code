@@ -33,6 +33,7 @@ function menuSymbolName(icon: AppSymbolName): string {
 export function ThreadHeader(props: {
   readonly title: string;
   readonly subtitle: string;
+  readonly subtitleAccent?: boolean;
   readonly gitControls: ThreadGitControlsProps;
   readonly onReturnToThread?: () => void;
   readonly draft?: boolean;
@@ -41,11 +42,13 @@ export function ThreadHeader(props: {
   readonly inspectorMode: ThreadInspectorMode | null;
   readonly onOpenFilesInspector: () => void;
   readonly activityAction?: AppBarAction | null;
+  readonly hasSubagents?: boolean;
+  readonly onOpenAgentsInspector?: () => void;
 }) {
   const gt = useGT();
   const m = useMessages();
   const goBack = useWorkspaceBackNavigation();
-  const { layout, toggleAuxiliaryPane, startNewTask } = useAdaptiveWorkspaceLayout();
+  const { layout, toggleAuxiliaryPane } = useAdaptiveWorkspaceLayout();
   const { panes } = useWorkspacePaneState();
   const gitMenu = useThreadGitMenuDefinition(props.gitControls);
   const terminalMenu = threadTerminalMenu(props.gitControls, m);
@@ -54,6 +57,7 @@ export function ThreadHeader(props: {
   const canOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const openInEditor = useAtomCommand(shellEnvironment.openInEditor, { reportFailure: false });
   const filesVisible = props.inspectorMode === "files" && panes.auxiliaryPaneVisible;
+  const agentsVisible = props.inspectorMode === "agents" && panes.auxiliaryPaneVisible;
   const primaryActions: AppBarAction[] = props.hasThreadCwd
     ? [
         {
@@ -66,7 +70,17 @@ export function ThreadHeader(props: {
         },
       ]
     : [];
-  if (props.activityAction) primaryActions.push(props.activityAction);
+  if (props.activityAction) {
+    primaryActions.push(props.activityAction);
+  } else if (props.hasSubagents && props.onOpenAgentsInspector) {
+    primaryActions.push({
+      accessibilityLabel: gt`Agents`,
+      icon: "person.2",
+      selected: agentsVisible,
+      separateBackground: false,
+      onPress: agentsVisible ? toggleAuxiliaryPane : props.onOpenAgentsInspector,
+    });
+  }
   const overflowActions: AppBarAction[] = [];
   if (props.cwd && serverConfig?.availableEditors.includes("devin")) {
     overflowActions.push({
@@ -127,8 +141,8 @@ export function ThreadHeader(props: {
     <AppBar
       title={props.title}
       subtitle={props.subtitle}
+      subtitleAccent={props.subtitleAccent}
       onBackToList={goBack}
-      onCompose={props.draft ? undefined : startNewTask}
       backInSplitView={
         props.onReturnToThread
           ? {

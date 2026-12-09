@@ -5480,18 +5480,6 @@
   "5ce2e1997e265e92": "Este link aponta para um pull request que o T3 Code não consegue ler.",
   "7e2a2a42f64ae9aa": "Este link não tem prompt.",
   "a1c2c8fb58478ef7": "Este link aponta para um repositório que o T3 Code não consegue ler.",
-  "1cd0a32c541d9d2c": [
-    "Quando você parar, ",
-    ["environment"],
-    " enviará sua gravação para o seu endpoint em ",
-    ["host"],
-    "."
-  ],
-  "046dac7dee3b9d87": [
-    "Quando você parar, ",
-    ["environment"],
-    " enviará sua gravação para o endpoint personalizado configurado."
-  ],
   "f6dd82054d2c8b75": [
     "Depois que você parar, ",
     ["environment"],
@@ -9940,7 +9928,6 @@
   "0d5288fc97fe924b": "Origem e ID da conta",
   "dc2dba10a4ff852d": [["percent"], "% restante"],
   "dea6ab5a46272390": ["Janela de ", ["window"]],
-  "e3051d2f739236da": "Limites",
   "1a0a7393b3d126e1": [
     "Origem: ",
     {
@@ -17047,18 +17034,10 @@
   "3bb51add3e84fb82": "Informe a chave de API",
   "715783d9968a9d2d": "Informe uma chave de API, não uma URL nem uma referência de segredo.",
   "8edea18701ee8b41": "Atualizar a chave mantém o ditado ativado.",
-  "220f6bed6351bfc5": "Insira a chave novamente para a nova URL.",
   "92c8d5032c9246f6": "Deixe em branco para manter a chave salva.",
-  "e80a38cee0a0fa8b": "Remover o ditado personalizado?",
   "822380c2ff0a8309": ["Remover a chave da ", ["company"], "?"],
-  "2688388da1e61c69": "Gerenciar o ditado personalizado",
   "4be7d75a16e7a2a4": ["Gerenciar a chave da ", ["company"]],
   "1802ae99e5708939": ["Usar ", ["name"], " para ditado?"],
-  "b0cd5717b9df1dfa": [
-    "Remove a URL do endpoint e a chave em ",
-    ["environment"],
-    ". Todos que o usam para ditado perdem o acesso."
-  ],
   "157d15b1d1012d1b": [
     "Todos que usam ",
     ["name"],
@@ -17091,22 +17070,15 @@
     " com acesso ao ditado para continuar."
   ],
   "1d33877ef8ea3559": "Tentar carregar a chave de API novamente",
-  "aa529498c436082c": [
+  "ac17621b48da9bb1": [
     "Atualize ",
     {
       "i": 1,
       "v": "v"
     },
-    " para usar o ditado com ",
-    {
-      "i": 2,
-      "v": "v"
-    },
-    "."
+    " para usar o ditado do OpenRouter."
   ],
   "d7acad5dde4c1d1b": "Verificando se há uma chave de API…",
-  "e12429ce0cec3dc3": "URL base de um servidor compatível com OpenAI, incluindo o caminho da versão. O áudio é enviado para a rota /audio/transcriptions. Use https, a menos que o endpoint esteja em uma rede confiável.",
-  "242717485ad57422": "Insira uma URL http ou https.",
   "8257030da7a4ad4e": "Modelo",
   "e3202f9db28aaf1c": [
     "Peça a um administrador de ",
@@ -19860,7 +19832,6 @@
   "7ab7e47220db2448": "Estado padrão dos arquivos no diff",
   "705185649eb930eb": "Alterações de espaço em branco no diff",
   "19951ac86bb7bbd7": "Layout do diff",
-  "462923364881e9ec": "Abrir os painéis de pull requests e alterações proativamente",
   "086390aaf8ac8864": "Mostrar skills no menu de barra",
   "a8b9148b7c375981": "Editor de texto formatado",
   "707775b217e0ff0b": "Atalho de envio",
@@ -19975,7 +19946,6 @@
   "ff16061e72d7207b": "Redefinir o estado padrão dos arquivos no diff para o padrão",
   "2af9803f8d97f2e2": "Recolhido",
   "0f2f621b14cb9594": "Expandido",
-  "56062c5f1d431941": "Abre o pull request vinculado, ou Alterações para edições maiores.",
   "04f0afcb696860e0": "Redefinir os painéis proativos para o padrão",
   "d0f59e3bd18a620a": "Quando compactar uma thread do Claude ociosa com mais de 200.000 tokens: depois que você voltar, logo antes de o cache do prompt expirar ou nunca. Cada provedor Claude pode substituir isso.",
   "c4187917b1a58a7f": "Redefinir a compactação de threads ociosas para o padrão",
@@ -21537,7 +21507,6 @@
   "8315d9aff8b15b04": "Nenhuma fala reconhecida. Tente novamente.",
   "170505c0489f4421": "Fechar teste do modelo",
   "a836a4f621b15434": "Apple Speech (indisponível)",
-  "361b316b31b4a775": "Gerenciar endpoint",
   "f08f50f15e5fb4d4": "Gerenciar chave",
   "84f46bbfb6d142e3": "Entrada",
   "c24ee4d1a8a1787a": "A entrada de voz usa o primeiro microfone conectado desta lista.",
@@ -21879,7 +21848,6 @@
   "70b8c36ffa9244b8": "diff ignorar espaços edições padrão",
   "56c958be4d08ae10": "recolhido expandido recolher expandir arquivos pull request pr código aba pull request código aba abertura",
   "19ee549ffc40f972": "empilhado dividido lado a lado unificado inline visualização diff barra de ferramentas alternar",
-  "93474526da6eff5e": "proativo abrir automaticamente diff pull request pr painel direito agente conclusão diff da árvore de trabalho 3 arquivos 50 linhas",
   "a5c0e1a9493f7cfe": "menu de comandos cifrão $ barra / cifrão $ sempre aparecer",
   "6f260bda07e34519": "editor de mensagens rich text tiptap negrito itálico markdown estilizado wysiwyg",
   "6aa85bf2d9d5f5e1": "enter return command ctrl várias linhas prompt nova linha editor de mensagens",
@@ -24368,6 +24336,198 @@
       }
     ]
   ],
+  "b6b373dd217d8ca9": "Perguntar no chat paralelo",
+  "00599d4c3d46849e": "Localizar no arquivo",
+  "9cbfb8fc9be6b579": ["Monitorando os pull requests ", ["references"]],
+  "8aa9ad39cfb09049": "O relay está limitando as atualizações de atividade do agente deste ambiente.",
+  "f6781685f0d26730": "Adicionar ao grupo…",
+  "78b96e6088c4cb45": "Remover do grupo",
+  "109d9b2e249f0b3b": "Não foi possível atualizar algumas threads",
+  "44ef83b3044fe629": "Não foi possível atualizar o grupo da thread",
+  "69b4919df47f81df": "Verifique a conexão e tente novamente.",
+  "e383e5fef833243b": "Renomear grupo",
+  "016a8894ec3445da": "Desagrupar threads",
+  "3f6d72fd4277b411": "Adicionar ao grupo",
+  "1d712cbfb1c36bc6": "Nome do grupo",
+  "c15e52da0ef2e91b": "Mover para o grupo…",
+  "acddde18cffaf642": "Mover para o grupo",
+  "f5abe37d221769d7": "Novo grupo…",
+  "17a26127d9e6c769": "Criar grupo",
+  "b1d47cb8da547ee1": "As threads permanecem nas listas atuais.",
+  "450a2adc716f74ab": "Mantém threads relacionadas desta máquina juntas na barra lateral, com threads de outros projetos e máquinas. Os agentes dela podem ler e alterar grupos. Ative em cada máquina. Enquanto estiver desativado, as threads mantêm seus grupos, mas nada os mostra.",
+  "2f50aa20dc2b1bf0": "Grupos de threads",
+  "cb6e8342b756a092": "beta grupo threads relacionadas barra lateral máquinas",
+  "0d3c18666db35887": ["Ações do grupo ", ["name"]],
+  "d13b02f1d40e3334": "Reabrir grupo",
+  "dd34a9899eea60c4": "Concluir grupo",
+  "1a6b9a352e22522d": "Reativar grupo",
+  "4f6d4b853f5e7adc": "Adiar grupo",
+  "9061c9db0c7c9863": "Renomear grupo",
+  "67f766e89d72d0c8": "Desagrupar threads",
+  "fff4e0dabbb7668d": "Nova thread no grupo",
+  "3054a3b9fe618eeb": ["No grupo ", ["name"]],
+  "636ff2633ab8e813": "Usar o frontend incluído",
+  "a00650204a67f954": "Só é possível parear diretamente um endereço encontrado pelo T3 Connect.",
+  "3706b4712aa54731": "Conecte-se a este ambiente antes de parear diretamente.",
+  "19ec7f443ee94399": "Atualize o T3 Code neste ambiente para parear diretamente.",
+  "2f27f3ecb9bf8c15": ["O ambiente não conseguiu emitir um código de pareamento: ", ["cause"]],
+  "fdf05ae83a79abfe": "Este ambiente não está mais salvo.",
+  "515cd49a93147b17": "Este dispositivo não conseguiu assinar a solicitação de pareamento.",
+  "1ed563e1ec14a8ef": "Pareie este endereço para que ele continue funcionando sem o T3 Connect. O host lista este dispositivo em Compartilhamento e acesso.",
+  "621b9cb6cfa5b290": "Parear diretamente",
+  "4d46008614db6682": "Conecte-se a este ambiente pelo T3 Connect antes de parear diretamente.",
+  "392aee0f679754d8": "Você saiu do T3 Connect durante o pareamento.",
+  "7277ba8fdbec9bf4": "pareado diretamente",
+  "cae9a2562d292fb2": "Removido quando você sai do T3 Connect ou troca de conta.",
+  "d26940b4c84bc412": "Não foi possível parear diretamente",
+  "cf60d69dc03bf548": "Esta rota foi alterada ou removida durante o pareamento.",
+  "54604e3f4e62f601": ["Desafixar o grupo \"", ["name"], "\"?"],
+  "a7c968e6e1d16e87": "As threads do grupo sairão da seção de fixadas.",
+  "e63f39d2dec63ede": "Desafixar grupo",
+  "9f574222c0dc9b59": "Fixar grupo",
+  "3c8a9de1773bb67a": "Descartar seu comentário?",
+  "abac141768d80661": "Continuar editando",
+  "d1f5354a78226035": "Esta thread está em sua própria janela",
+  "8f854df0cff4fba4": "Trazer de volta para cá",
+  "42b160509203f90d": "Mostrar janela",
+  "4e4aef4304d3d46b": "Voltar para a janela principal",
+  "fdce7a834dd0dc4e": "Abrir em janela separada",
+  "3c308ae0ad70a2b1": "Clique com o botão direito em uma thread para abri-la em sua própria janela.",
+  "d5955ff43dc976f4": "Janelas destacadas de thread",
+  "0419a86dcbff1088": "beta popout destacar flutuante independente thread janela",
+  "e777e0b0e69bb860": "A API da área de transferência não está disponível ao copiar os detalhes do erro.",
+  "1494573bb6221920": "Falha ao copiar os detalhes do erro para a área de transferência.",
+  "b98c20b1d8015a9d": "Ocultar detalhes",
+  "5faa5776ef150126": "Mostrar detalhes",
+  "fd29c2a4d0837103": "Copiar erro",
+  "696cd618b3507bcd": "Todas concluídas",
+  "77bc8ce68569488a": "Mudar",
+  "3ccaa00495e333be": [["percent"], "% restante,  mostrar limites de uso"],
+  "30acc752519ca54c": "Enviar agora",
+  "6e6dd04dcc791d46": "Enviar",
+  "4b3c32488aeb6888": ["A sessão deste dispositivo em ", ["host"], " expirou"],
+  "4f999b756625e3c9": ["O acesso deste dispositivo a ", ["host"], " foi revogado"],
+  "2c0262f6931c8c4d": ["O T3 Code em ", ["host"], " não recebeu o login deste dispositivo"],
+  "96b19540d3b0d48b": "O T3 Connect rejeitou a prova de login deste dispositivo",
+  "133b5b6c6db541b9": ["O T3 Code em ", ["host"], " rejeitou a prova de login deste dispositivo"],
+  "99764ff16fb386f2": ["Este dispositivo não tem permissão para acessar ", ["host"]],
+  "f121312ffb55e385": [
+    "A sessão deste dispositivo em ",
+    ["host"],
+    " expirou. Tente novamente ou saia do T3 Connect e faça login novamente."
+  ],
+  "296de0abdaad2844": [
+    "A sessão deste dispositivo em ",
+    ["host"],
+    " expirou. Pareie-o novamente com um novo link de pareamento de ",
+    ["host"],
+    "."
+  ],
+  "055014fc8f5555d6": [
+    "O acesso deste dispositivo a ",
+    ["host"],
+    " foi revogado. Tente novamente ou aprove este dispositivo novamente em ",
+    ["host"],
+    "."
+  ],
+  "f74bda2f439dc17e": [
+    "O acesso deste dispositivo a ",
+    ["host"],
+    " foi revogado. Pareie-o novamente com um novo link de pareamento de ",
+    ["host"],
+    "."
+  ],
+  "2e7dc4607c528a79": "Tente novamente. Se continuar falhando, saia do T3 Connect e faça login novamente.",
+  "16c7db717f07a9cc": [
+    "Verifique se um proxy reverso na frente de ",
+    ["host"],
+    " está removendo o cabeçalho Authorization ou pareie este dispositivo novamente com um novo link de pareamento de ",
+    ["host"],
+    "."
+  ],
+  "f6b8265f592c9ff9": [
+    "Tente novamente. Se continuar falhando, verifique qualquer proxy entre este dispositivo e ",
+    ["host"],
+    " ou pareie este dispositivo novamente."
+  ],
+  "cfce15ec99663778": [
+    "O login deste dispositivo em ",
+    ["host"],
+    " não concede o acesso necessário. Tente novamente ou saia do T3 Connect e faça login novamente."
+  ],
+  "be9c037310085460": [
+    "O login deste dispositivo em ",
+    ["host"],
+    " não concede o acesso necessário. Pareie-o novamente com um link de pareamento de ",
+    ["host"],
+    " que conceda as permissões necessárias."
+  ],
+  "a424fe10a4cfed9d": [
+    "O T3 Code em ",
+    ["host"],
+    " não aceitou o login deste dispositivo. Tente novamente ou saia do T3 Connect e faça login novamente."
+  ],
+  "57b997ea239b01eb": "O ambiente não recebeu credenciais para esta solicitação.",
+  "4e35f20768655e8d": "A sessão do ambiente expirou.",
+  "3db2fe8775c0c11c": "A sessão do ambiente foi revogada.",
+  "dfed99393c514126": "Esta sessão do ambiente expirou. Atualize a página ou pareie este dispositivo novamente.",
+  "e86e515f1ecc08b7": "Esta sessão do ambiente foi revogada. Pareie este dispositivo novamente para restaurar o acesso.",
+  "1157f537c401b4c1": "Mostrar subagentes",
+  "812a2837be6f89a7": "Esta conversa ainda não tem subagentes.",
+  "9a471246c0b75e69": "Subagentes",
+  "af78759c2937cec5": "Ainda não há subagentes nesta conversa.",
+  "44217ed844aab32e": ["Não pedir novamente para entrar em ", ["server"]],
+  "7833bb766b06f6d4": "Não perguntar novamente",
+  "37369a29116b293b": "Voltar para subagentes",
+  "8d085c9ed0273724": "Parar todo o fluxo de trabalho",
+  "e7f34f4a3a1ad8ad": "Parar subagente",
+  "06dea1c0b1c820eb": "Abrir subagentes no painel",
+  "ab3eb29c2afd79f9": "Precisa de resposta",
+  "bb587c71ad619254": "Não foi possível carregar os subagentes",
+  "56a3cb02e961194c": "Nenhum subagente ainda",
+  "1108860eb12b1a2c": "Abrir os painéis de subagentes, pull requests e alterações proativamente",
+  "5343a6d5a58c9fee": "Abre primeiro os subagentes ativos e os pull requests vinculados. Caso contrário, abre Alterações para edições em pelo menos 3 arquivos ou 50 linhas.",
+  "03f05e395eb0ecad": "proativo abrir automaticamente subagentes agentes diff pull request pr painel direito agente conclusão",
+  "1cd0a32c541d9d2c": [
+    "Quando você parar, ",
+    ["environment"],
+    " enviará sua gravação para o seu endpoint em ",
+    ["host"],
+    "."
+  ],
+  "046dac7dee3b9d87": [
+    "Quando você parar, ",
+    ["environment"],
+    " enviará sua gravação para o endpoint personalizado configurado."
+  ],
+  "e3051d2f739236da": "Limites",
+  "220f6bed6351bfc5": "Insira a chave novamente para a nova URL.",
+  "e80a38cee0a0fa8b": "Remover o ditado personalizado?",
+  "2688388da1e61c69": "Gerenciar o ditado personalizado",
+  "b0cd5717b9df1dfa": [
+    "Remove a URL do endpoint e a chave em ",
+    ["environment"],
+    ". Todos que o usam para ditado perdem o acesso."
+  ],
+  "aa529498c436082c": [
+    "Atualize ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " para usar o ditado com ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    "."
+  ],
+  "e12429ce0cec3dc3": "URL base de um servidor compatível com OpenAI, incluindo o caminho da versão. O áudio é enviado para a rota /audio/transcriptions. Use https, a menos que o endpoint esteja em uma rede confiável.",
+  "242717485ad57422": "Insira uma URL http ou https.",
+  "462923364881e9ec": "Abrir os painéis de pull requests e alterações proativamente",
+  "56062c5f1d431941": "Abre o pull request vinculado, ou Alterações para edições maiores.",
+  "361b316b31b4a775": "Gerenciar endpoint",
+  "93474526da6eff5e": "proativo abrir automaticamente diff pull request pr painel direito agente conclusão diff da árvore de trabalho 3 arquivos 50 linhas",
   "6b2fc3880a7bda91": "Não foi possível atualizar a barra lateral",
   "56f89f1a057f7657": "Mostrar projeto na caixa de entrada",
   "f2ad7d7e82ae5755": "Mostrar projeto como pasta"
