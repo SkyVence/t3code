@@ -13,6 +13,10 @@ import {
   scopeThreadRef,
 } from "@t3tools/client-runtime/environment";
 import * as ThreadUndo from "@t3tools/client-runtime/state/thread-undo";
+import {
+  deriveLogicalProjectKeyFromSettings,
+  selectProjectGroupingSettings,
+} from "@t3tools/client-runtime/state/project-grouping";
 import * as shelfHooks from "../state/olderSettledShelf";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import {
