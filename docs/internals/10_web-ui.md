@@ -64,6 +64,22 @@ they can't repaint `bg-card border rounded-lg`. `t3code/no-raw-surface` flags th
 - Shadows come from the surface, or `shadow-dialog` and `shadow-composer`. A divider is `border-t`
   or `border-b` with `border-divider`.
 
+### Theme tokens
+
+Token rules in `index.css` sit in three cascade layers after Tailwind's: `palette` (a theme's
+colors), `roles` (contrast tiers derived from them) and `material` (surface styles). A later layer
+wins on the same element whatever the specificity, so a surface style never needs `!important` to
+beat a theme. A theme's recipe goes in `palette`, a derived tier in `roles`, a style's recipe in
+`material`. Unlayered rules beat all three, so a component override stays unlayered, and so does
+theme CSS a user imports. A component token that a theme or style must still replace goes in
+`palette`, as in [`settingsShell.css`](../../apps/web/src/components/settings/settingsShell.css).
+
+Colored labels (`text-primary`, `text-destructive` and the status `text-*-foreground` colors) clamp
+their lightness in their `--text-color-*` keys, so fills and borders keep the theme's color: below
+`--text-ceiling` in light, above `--text-floor` in dark. Hand-written CSS that colors a label, such
+as a shadow root's, reads the `--text-color-*` key; `--color-*` is the unclamped fill color.
+A surface that lifts off the canvas raises the floor instead of re-declaring the colors.
+
 ## Handlers in large components
 
 V8 gives every closure created in one render a single shared scope. A memoized handler keeps

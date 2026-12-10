@@ -3764,7 +3764,6 @@
   "8596c2ed86e11334": "Réponse du flux vocal non valide.",
   "f821e2d5a7b9f13b": "La connexion vocale s’est fermée. Veuillez enregistrer à nouveau.",
   "08a665e9d68c0120": "Impossible de se connecter à la transcription en direct.",
-  "83d4b58f3b272668": "Les enregistrements vocaux sont limités à cinq minutes.",
   "e5dd1bc7e06d05c5": "Impossible d’envoyer l’audio du microphone.",
   "2aa7bc5b038bc9b2": "Impossible de terminer la transcription en direct.",
   "35bce3e0c031e2f9": "Échec du compactage du contexte",
@@ -16679,20 +16678,6 @@
   "f0e943bdf993c7da": "Depuis son menu dans la barre latérale.",
   "96e36e0333af5535": "Fils clos",
   "ce399c8daf2eb57c": "Retiré de Clos.",
-  "ab67052aeac0fb2c": [
-    "Archivé ",
-    {
-      "i": 1,
-      "v": "rt"
-    }
-  ],
-  "ebe56b790e3d15f5": [
-    "Créé ",
-    {
-      "i": 1,
-      "v": "rt"
-    }
-  ],
   "5e6255c7e2540cb8": [
     "Aucun fil archivé ne correspond à « ",
     {
@@ -17130,6 +17115,14 @@
     " avec l’accès à la dictée pour continuer."
   ],
   "1d33877ef8ea3559": "Réessayer de charger la clé API",
+  "ac17621b48da9bb1": [
+    "Mettez à jour ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " pour utiliser la dictée OpenRouter."
+  ],
   "d7acad5dde4c1d1b": "Recherche d’une clé API…",
   "8257030da7a4ad4e": "Modèle",
   "e3202f9db28aaf1c": [
@@ -22839,7 +22832,6 @@
   ],
   "3ea294de7a865364": "Aucune limite à afficher",
   "8bd6f07136317c8f": "Aucun fournisseur des environnements sélectionnés ne signale de limites d’abonnement.",
-  "87f5d0c61b335f38": "Consultez l’utilisation dans ChatGPT avec votre compte connecté.",
   "d57eef71f53204b9": "Coût",
   "794c799ae95f95cd": "Sans prix",
   "f22f04439026c7a9": "Tokens",
@@ -24607,6 +24599,85 @@
   "1108860eb12b1a2c": "Ouvrir proactivement les panneaux des sous-agents, des pull requests et des modifications",
   "5343a6d5a58c9fee": "Ouvre d’abord les sous-agents actifs et les pull requests associées. Sinon, ouvre Modifications pour des changements touchant au moins 3 fichiers ou 50 lignes.",
   "03f05e395eb0ecad": "proactif ouvrir automatiquement sous-agents agents diff pull request pr panneau de droite agent fin",
+  "fb333d76045b519b": "Cet appareil n’est plus disponible. Rouvrez-le pour continuer.",
+  "ce5c14971ba74aae": [["label"], " : ", ["used"], " % utilisé"],
+  "c3a48b9bbe9004ae": "Afficher la consommation",
+  "39b83a62239554fc": "Réinitialiser le sens des barres de limite d’utilisation à la valeur par défaut",
+  "3c6389b97a0c96f7": "Remplir les barres de limites de 0 % à 100 % utilisés au lieu de vider le quota restant.",
+  "c63e9a5eafa16acb": "utilisation limites barres sens utilisé restant quota pourcentage",
+  "e0baa87d79ec7ed5": [["label"], " : ", ["used"], " % utilisé, ", ["resetsIn"]],
+  "cdf3d054142d3cdc": [
+    ["label"],
+    " : ",
+    ["used"],
+    " % utilisé, ",
+    ["timeLeft"],
+    " % de la fenêtre restant, ",
+    ["resetsIn"]
+  ],
+  "10751469b037b920": [
+    ["label"],
+    " : ",
+    ["used"],
+    " % utilisé, ",
+    ["timeLeft"],
+    " % de la fenêtre restant"
+  ],
+  "0f31682a17c49180": [["used"], " % utilisé"],
+  "1d28859f957f9a4b": "Utilisé",
+  "4817dcff4ca87b3a": [["elapsed"], " % utilisé à ce stade"],
+  "aaece382549a115a": [["name"], " : ", ["used"], " % utilisé"],
+  "8df7cab528d61531": "utilisés",
+  "3a642798c6a63f6d": "Les mentions de threads mises de côté appartiennent à un autre environnement",
+  "766a05f89d701f65": "Restaurez ce prompt dans un environnement qui peut lire ces threads.",
+  "80b5e637e4e2b99b": "Les commentaires doivent être rattachés à une ligne du diff.",
+  "e1e8654e70eb2cf8": [
+    "Archived",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "9de62e437c494090": [
+    "Created",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "2a2a42b92a143046": "Cet hôte d’appareils n’existe plus.",
+  "ef9d2fa913e924e7": "Ce serveur MCP n’existe plus.",
+  "9834b62d4d7016b7": "Run on",
+  "4982cc81f15d2b83": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "jour",
+        "other": "jours"
+      }
+    ]
+  ],
+  "ab87d14b862648c5": "Ce générateur de texte n’existe plus.",
+  "2bebb2c9c65ced7b": "T3 Code ne peut pas afficher les limites des connexions ChatGPT. Consultez votre utilisation dans ChatGPT ou utilisez une connexion par abonnement Codex CLI pour voir les limites ici.",
+  "83d4b58f3b272668": "Les enregistrements vocaux sont limités à cinq minutes.",
+  "ab67052aeac0fb2c": [
+    "Archivé ",
+    {
+      "i": 1,
+      "v": "rt"
+    }
+  ],
+  "ebe56b790e3d15f5": [
+    "Créé ",
+    {
+      "i": 1,
+      "v": "rt"
+    }
+  ],
+  "87f5d0c61b335f38": "Consultez l’utilisation dans ChatGPT avec votre compte connecté.",
   "1cd0a32c541d9d2c": [
     "Une fois l’enregistrement terminé, ",
     ["environment"],

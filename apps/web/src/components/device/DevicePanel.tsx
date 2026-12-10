@@ -226,14 +226,13 @@ export function DevicePanel(props: {
     if (result._tag === "Failure") {
       settleOperation(formatEnvironmentQueryError(result.cause));
     } else {
-      const target = {
-        hostId: result.value.hostId,
-        deviceId: result.value.deviceId,
-        platform: device.platform,
-        name: device.name,
-      };
-      // Closing the picker while the device boots keeps its tab closed, even if it is reopened.
       if (!pickerClosed) {
+        const target = {
+          hostId: result.value.hostId,
+          deviceId: result.value.deviceId,
+          platform: device.platform,
+          name: device.name,
+        };
         if (floatOverChat && canFloat) {
           usePreviewMiniPlayerStore.getState().open(props.threadRef, { kind: "device", ...target });
           useRightPanelStore.getState().close(props.threadRef);
