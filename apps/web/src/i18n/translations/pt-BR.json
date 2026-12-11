@@ -19429,11 +19429,11 @@
   "6c58d7f5133ae3a8": "Começar com um exemplo",
   "b4a448c0c71dc178": "Como uma execução funciona",
   "007a765ab70443ef": "No horário",
-  "ff3685896aa14cdf": "A tarefa começa no horário dela, mesmo com a janela fechada.",
+  "6f761b53152a16a0": "A tarefa começa no horário dela, desde que o ambiente esteja em execução.",
   "f7f0a9d69c94e53c": "No workspace dela",
   "97a623ff8f124677": "Um checkout do projeto ou uma worktree nova, com o modelo que você escolheu.",
   "c5883735186dbe90": "Como uma thread",
-  "ca2e110048ce5fa7": "Ela aparece na barra lateral marcada como Agendada, como qualquer outra execução.",
+  "f280632a884eba1f": "Ela aparece na barra lateral como uma thread, como qualquer outra execução.",
   "5c31830a0107114a": ["Excluir \"", ["title"], "\"?"],
   "916cac37cfe13e64": "Isso não pode ser desfeito.",
   "b0526919863fa87e": "Não foi possível atualizar a tarefa agendada",
@@ -24519,6 +24519,143 @@
   "cfbdf75fdb0c8102": "Frontend personalizado",
   "3fe91fa543770231": "Configurar…",
   "a348c948219c6dbf": "Restaurar o frontend incluído",
+  "8c69f419ff059fe7": "Comando concluído",
+  "40965ed980963a80": "Falha no comando",
+  "865655b5f255f53b": "Comando parado",
+  "230fe4d92067407b": "O comando informou",
+  "30516258a60a34f6": "Subagente concluído",
+  "f852c4e299412e40": "Falha no subagente",
+  "72a8acfb89c2dfbd": "Subagente parado",
+  "fa0b43fc395bdce8": "O subagente informou",
+  "5edd8733aed992d3": "Tarefa delegada concluída",
+  "9db8ec1ad87ac3da": "Falha na tarefa delegada",
+  "f7a877edf1ebd0f3": "Tarefa delegada parada",
+  "2f3fe4973eeb2a34": "A tarefa delegada tem uma pergunta",
+  "e0300aabc59c2d52": "Monitor concluído",
+  "611e3d1918946fc3": "Falha no monitor",
+  "966c69237056c9b3": "Monitor parado",
+  "83a85939b721506b": "O monitor informou",
+  "3beca2f01c02fa33": "Tarefa em segundo plano concluída",
+  "a75c86832c0b4e14": "Tarefa em segundo plano parada",
+  "7b3b3f1955015af3": "A tarefa em segundo plano informou",
+  "359ba545c57e988e": ["código de saída ", ["code"]],
+  "5a7748634bb1d668": "pull request",
+  "9632291b725b9bb8": "verificações falharam",
+  "0fea61175bfe6347": "verificações aprovadas",
+  "2cabb35678b1b97f": "verificações ainda falhando",
+  "e5c3f7d8cca5129b": "verificações precisam de aprovação",
+  "3e2785452a6cfc85": "novos comentários",
+  "b78c958d499e42bf": "nenhuma verificação informada",
+  "6be0fca214a2e67e": "conflito de merge",
+  "56d1fee8cb62d9fd": "precisa de rebase",
+  "dd43001afe792426": "removido da fila de merge",
+  "0c469b341a6b807d": "mesclado",
+  "9fcc6d453293b931": "fechado",
+  "2bcd5a0cacc88d32": "acompanhamento encerrado",
+  "320bdfe7ab6eb6a4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " com conflitos"],
+        "other": [["count"], " com conflitos"]
+      }
+    ]
+  ],
+  "e0e4f527a986ad43": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " fora da fila de merge"],
+        "other": [["count"], " fora da fila de merge"]
+      }
+    ]
+  ],
+  "c15dcae87a535c0f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " precisa de rebase"],
+        "other": [["count"], " precisam de rebase"]
+      }
+    ]
+  ],
+  "14863056b2bc1732": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " precisa de aprovação"],
+        "other": [["count"], " precisam de aprovação"]
+      }
+    ]
+  ],
+  "de81f5c7984b002a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " com novos comentários"],
+        "other": [["count"], " com novos comentários"]
+      }
+    ]
+  ],
+  "12a90d7e22d49e1a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " aprovado"],
+        "other": [["count"], " aprovados"]
+      }
+    ]
+  ],
+  "9b78833eaed47d70": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " sem verificações"],
+        "other": [["count"], " sem verificações"]
+      }
+    ]
+  ],
+  "f0fbd934893168da": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " mesclado"],
+        "other": [["count"], " mesclados"]
+      }
+    ]
+  ],
+  "fb5c5d93d3f2ea08": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " fechado"],
+        "other": [["count"], " fechados"]
+      }
+    ]
+  ],
+  "861600bdb797a6a6": ["#", ["number"], " mesclado"],
+  "d68f6e461a86d8bc": ["#", ["number"], " fechado"],
+  "e0bba333d73131a1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " pull request"],
+        "other": [["count"], " pull requests"]
+      }
+    ]
+  ],
+  "ff3685896aa14cdf": "A tarefa começa no horário dela, mesmo com a janela fechada.",
+  "ca2e110048ce5fa7": "Ela aparece na barra lateral marcada como Agendada, como qualquer outra execução.",
   "618698958b0620de": [
     "Iniciada por um agente em ",
     {

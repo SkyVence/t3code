@@ -14202,6 +14202,151 @@
       }
     ]
   ],
+  "8c69f419ff059fe7": "Befehl abgeschlossen",
+  "40965ed980963a80": "Befehl fehlgeschlagen",
+  "865655b5f255f53b": "Befehl gestoppt",
+  "230fe4d92067407b": "Befehl meldet Neues",
+  "30516258a60a34f6": "Subagent abgeschlossen",
+  "f852c4e299412e40": "Subagent fehlgeschlagen",
+  "72a8acfb89c2dfbd": "Subagent gestoppt",
+  "fa0b43fc395bdce8": "Subagent meldet Neues",
+  "5edd8733aed992d3": "Delegierte Aufgabe abgeschlossen",
+  "9db8ec1ad87ac3da": "Delegierte Aufgabe fehlgeschlagen",
+  "f7a877edf1ebd0f3": "Delegierte Aufgabe gestoppt",
+  "2f3fe4973eeb2a34": "Delegierte Aufgabe hat eine Frage",
+  "e0300aabc59c2d52": "Monitor abgeschlossen",
+  "611e3d1918946fc3": "Monitor fehlgeschlagen",
+  "966c69237056c9b3": "Monitor gestoppt",
+  "83a85939b721506b": "Monitor meldet Neues",
+  "3beca2f01c02fa33": "Hintergrundaufgabe abgeschlossen",
+  "ae723392915714b5": "Hintergrundaufgabe fehlgeschlagen",
+  "a75c86832c0b4e14": "Hintergrundaufgabe gestoppt",
+  "7b3b3f1955015af3": "Hintergrundaufgabe meldet Neues",
+  "9632291b725b9bb8": "Checks fehlgeschlagen",
+  "0fea61175bfe6347": "Checks bestanden",
+  "2cabb35678b1b97f": "Checks weiterhin fehlgeschlagen",
+  "e5c3f7d8cca5129b": "Checks brauchen Genehmigung",
+  "3e2785452a6cfc85": "neue Kommentare",
+  "b78c958d499e42bf": "keine Checks gemeldet",
+  "6be0fca214a2e67e": "Merge-Konflikt",
+  "56d1fee8cb62d9fd": "Rebase nötig",
+  "dd43001afe792426": "aus der Merge-Queue entfernt",
+  "0c469b341a6b807d": "gemergt",
+  "9fcc6d453293b931": "geschlossen",
+  "2bcd5a0cacc88d32": "Beobachtung beendet",
+  "b7699bf8ae4569c3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " fehlgeschlagen"],
+        "other": [["count"], " fehlgeschlagen"]
+      }
+    ]
+  ],
+  "320bdfe7ab6eb6a4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " mit Konflikten"],
+        "other": [["count"], " mit Konflikten"]
+      }
+    ]
+  ],
+  "e0e4f527a986ad43": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " aus der Merge-Queue"],
+        "other": [["count"], " aus der Merge-Queue"]
+      }
+    ]
+  ],
+  "c15dcae87a535c0f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " braucht einen Rebase"],
+        "other": [["count"], " brauchen einen Rebase"]
+      }
+    ]
+  ],
+  "14863056b2bc1732": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " braucht Genehmigung"],
+        "other": [["count"], " brauchen Genehmigung"]
+      }
+    ]
+  ],
+  "de81f5c7984b002a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " mit neuen Kommentaren"],
+        "other": [["count"], " mit neuen Kommentaren"]
+      }
+    ]
+  ],
+  "12a90d7e22d49e1a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " bestanden"],
+        "other": [["count"], " bestanden"]
+      }
+    ]
+  ],
+  "9b78833eaed47d70": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " ohne Checks"],
+        "other": [["count"], " ohne Checks"]
+      }
+    ]
+  ],
+  "f0fbd934893168da": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " gemergt"],
+        "other": [["count"], " gemergt"]
+      }
+    ]
+  ],
+  "fb5c5d93d3f2ea08": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " geschlossen"],
+        "other": [["count"], " geschlossen"]
+      }
+    ]
+  ],
+  "861600bdb797a6a6": ["#", ["number"], " gemergt"],
+  "d68f6e461a86d8bc": ["#", ["number"], " geschlossen"],
+  "e0bba333d73131a1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Pull Request"],
+        "other": [["count"], " Pull Requests"]
+      }
+    ]
+  ],
+  "359ba545c57e988e": ["Exitcode ", ["code"]],
   "83d4b58f3b272668": "Sprachaufnahmen sind auf fünf Minuten begrenzt.",
   "1cd0a32c541d9d2c": [
     "Nachdem du aufgehört hast, sendet ",

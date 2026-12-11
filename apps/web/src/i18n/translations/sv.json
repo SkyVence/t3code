@@ -19335,11 +19335,11 @@
   "6c58d7f5133ae3a8": "Börja från ett exempel",
   "b4a448c0c71dc178": "Så fungerar en körning",
   "007a765ab70443ef": "Enligt schema",
-  "ff3685896aa14cdf": "Uppgiften startar vid sin tid, även om fönstret är stängt.",
+  "6f761b53152a16a0": "Uppgiften startar vid sin tid, så länge miljön körs.",
   "f7f0a9d69c94e53c": "I sin arbetsyta",
   "97a623ff8f124677": "En projektutcheckning eller en ny worktree, med modellen du valde.",
   "c5883735186dbe90": "Som en tråd",
-  "ca2e110048ce5fa7": "Den hamnar i sidofältet markerad som Schemalagd, som alla andra körningar.",
+  "f280632a884eba1f": "Den hamnar i sidofältet som en tråd, som alla andra körningar.",
   "5c31830a0107114a": ["Ta bort ”", ["title"], "”?"],
   "916cac37cfe13e64": "Det går inte att ångra.",
   "b0526919863fa87e": "Kunde inte uppdatera den schemalagda uppgiften",
@@ -24401,6 +24401,143 @@
   "cfbdf75fdb0c8102": "Anpassat gränssnitt",
   "3fe91fa543770231": "Konfigurera…",
   "a348c948219c6dbf": "Återställ det medföljande gränssnittet",
+  "8c69f419ff059fe7": "Kommandot är klart",
+  "40965ed980963a80": "Kommandot misslyckades",
+  "865655b5f255f53b": "Kommandot stoppades",
+  "230fe4d92067407b": "Kommandot rapporterade",
+  "30516258a60a34f6": "Subagenten är klar",
+  "f852c4e299412e40": "Subagenten misslyckades",
+  "72a8acfb89c2dfbd": "Subagenten stoppades",
+  "fa0b43fc395bdce8": "Subagenten rapporterade",
+  "5edd8733aed992d3": "Den delegerade uppgiften är klar",
+  "9db8ec1ad87ac3da": "Den delegerade uppgiften misslyckades",
+  "f7a877edf1ebd0f3": "Den delegerade uppgiften stoppades",
+  "2f3fe4973eeb2a34": "Den delegerade uppgiften har en fråga",
+  "e0300aabc59c2d52": "Övervakaren är klar",
+  "611e3d1918946fc3": "Övervakaren misslyckades",
+  "966c69237056c9b3": "Övervakaren stoppades",
+  "83a85939b721506b": "Övervakaren rapporterade",
+  "3beca2f01c02fa33": "Bakgrundsuppgiften är klar",
+  "a75c86832c0b4e14": "Bakgrundsuppgiften stoppades",
+  "7b3b3f1955015af3": "Bakgrundsuppgiften rapporterade",
+  "359ba545c57e988e": ["slutkod ", ["code"]],
+  "5a7748634bb1d668": "pull request",
+  "9632291b725b9bb8": "kontrollerna misslyckades",
+  "0fea61175bfe6347": "kontrollerna godkända",
+  "2cabb35678b1b97f": "kontrollerna misslyckas fortfarande",
+  "e5c3f7d8cca5129b": "kontrollerna behöver godkännande",
+  "3e2785452a6cfc85": "nya kommentarer",
+  "b78c958d499e42bf": "inga kontroller rapporterade",
+  "6be0fca214a2e67e": "merge-konflikt",
+  "56d1fee8cb62d9fd": "rebase krävs",
+  "dd43001afe792426": "borttagen från merge-kön",
+  "0c469b341a6b807d": "sammanfogad",
+  "9fcc6d453293b931": "stängd",
+  "2bcd5a0cacc88d32": "slutade bevaka",
+  "320bdfe7ab6eb6a4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " med konflikter"],
+        "other": [["count"], " med konflikter"]
+      }
+    ]
+  ],
+  "e0e4f527a986ad43": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " utanför merge-kön"],
+        "other": [["count"], " utanför merge-kön"]
+      }
+    ]
+  ],
+  "c15dcae87a535c0f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " behöver rebase"],
+        "other": [["count"], " behöver rebase"]
+      }
+    ]
+  ],
+  "14863056b2bc1732": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " behöver godkännande"],
+        "other": [["count"], " behöver godkännande"]
+      }
+    ]
+  ],
+  "de81f5c7984b002a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " med nya kommentarer"],
+        "other": [["count"], " med nya kommentarer"]
+      }
+    ]
+  ],
+  "12a90d7e22d49e1a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " godkänd"],
+        "other": [["count"], " godkända"]
+      }
+    ]
+  ],
+  "9b78833eaed47d70": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " utan kontroller"],
+        "other": [["count"], " utan kontroller"]
+      }
+    ]
+  ],
+  "f0fbd934893168da": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " sammanfogad"],
+        "other": [["count"], " sammanfogade"]
+      }
+    ]
+  ],
+  "fb5c5d93d3f2ea08": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " stängd"],
+        "other": [["count"], " stängda"]
+      }
+    ]
+  ],
+  "861600bdb797a6a6": ["#", ["number"], " sammanfogad"],
+  "d68f6e461a86d8bc": ["#", ["number"], " stängd"],
+  "e0bba333d73131a1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " pull request"],
+        "other": [["count"], " pull requests"]
+      }
+    ]
+  ],
+  "ff3685896aa14cdf": "Uppgiften startar vid sin tid, även om fönstret är stängt.",
+  "ca2e110048ce5fa7": "Den hamnar i sidofältet markerad som Schemalagd, som alla andra körningar.",
   "618698958b0620de": [
     "Startad av en agent på ",
     {
