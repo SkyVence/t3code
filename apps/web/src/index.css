@@ -1525,7 +1525,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 }
 @utility surface-card-settings {
   background: var(--card-settings-background, var(--card-settings-fill));
-  box-shadow: var(--card-shadow, none);
+  box-shadow: var(--card-settings-shadow, var(--card-shadow, none));
 }
 @utility surface-card-settings-rim {
   border: 1px solid transparent;
@@ -1846,12 +1846,11 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
         )
     );
 }
+/* The pressed and the current sidebar row. A style may lay a sheen over the fill. */
 @utility surface-sidebar-row-active {
-  background: color-mix(
-    in srgb,
-    var(--sidebar-row-active) var(--appearance-contrast-base),
-    transparent
-  );
+  background:
+    var(--sidebar-row-active-sheen, none),
+    color-mix(in srgb, var(--sidebar-row-active) var(--appearance-contrast-base), transparent);
 }
 @utility surface-timeline-divider {
   background: var(--timeline-divider-fill);
@@ -1964,6 +1963,14 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   mask-size:
     calc(100% - var(--app-scrollbar-width)) 100%,
     var(--app-scrollbar-width) 100%;
+}
+
+/* The collapsed working window scrolls its rows up to the working line's
+   hairline, so its top fade hugs the line; the bottom keeps ScrollArea's fade. */
+@utility working-window-scroll-fade {
+  & [data-slot="scroll-area-viewport"] {
+    --tw-mask-top-from-position: calc(100% - min(0.5rem, var(--scroll-area-overflow-y-start)));
+  }
 }
 
 @utility working-window-collapse-fade {
@@ -3029,6 +3036,11 @@ html[data-theme-id]:not([data-theme-id=""]):not(.black-chrome) {
     --card-bottom: #f7f7f7;
     --card-fill: linear-gradient(180deg, var(--card-top), var(--card-bottom));
     --card-settings-fill: linear-gradient(180deg, #fafafa, #f8f8f8);
+    /* A settings card shares its panel's fill, so an inset rim, stronger at the top, sets it off
+       without moving its edge. */
+    --card-settings-shadow:
+      inset 0 1px color-mix(in srgb, var(--foreground) 4%, transparent),
+      inset 0 0 0 1px color-mix(in srgb, var(--foreground) 6%, transparent);
     --tray-fill: linear-gradient(180deg, #fefefe, #fafafa);
     --tray-stroke: #00000008;
     --tray-shadow: 0 1px 2px #00000010, 0 6px 18px #0000000e;
@@ -3172,6 +3184,9 @@ html[data-theme-id]:not([data-theme-id=""]):not(.black-chrome) {
     --card-bottom: #171717;
     --card-fill: linear-gradient(180deg, var(--card-top), var(--card-bottom));
     --card-settings-fill: linear-gradient(#191919, #191919);
+    --card-settings-shadow:
+      inset 0 1px color-mix(in srgb, var(--foreground) 4%, transparent),
+      inset 0 0 0 1px color-mix(in srgb, var(--foreground) 6%, transparent);
     --tray-fill: linear-gradient(#191919, #191919);
     --tray-stroke: #ffffff0d;
     --tray-shadow: 0 1px 2px #00000029, 0 3px 10px #00000014;
@@ -4814,11 +4829,14 @@ html:root[data-theme-id="t3-code-classic"] .surface-palette {
     --composer-shadow: 0px 1px 2px 0px rgb(0 0 0 / 0.4);
   }
 
-  /* Gradient rim everywhere: Every button gets the lit edge that fades out, primary included. Pen dab3W (light), n7XZa (dark).
+  /* Outline (pen I71Cep "Gradient rim everywhere"): surfaces are told apart by one even line per level.
+   Two strengths: controls and the composer, then quieter containers; dividers keep --divider.
    No shadow is spelled 0 0 #0000, not none: shared recipes (focus rings, slider rails) append these to their own shadows. */
   :root[data-surface-style="gradient-rim-everywhere"] > body,
   [data-surface-preview="gradient-rim-everywhere"] {
     --ss-background: var(--background);
+    --outline-control-alpha: 12%;
+    --outline-container-alpha: 8%;
     --lit-fill: linear-gradient(
       oklch(from var(--primary) calc(l + 0.009) c h),
       oklch(from var(--primary) calc(l + 0.009) c h)
@@ -4837,12 +4855,8 @@ html:root[data-theme-id="t3-code-classic"] .surface-palette {
       oklch(from var(--ss-background) calc(l + 0.03) c h)
     );
     --raised-hover-fill: var(--ss-hover-layer), var(--raised-fill);
-    --raised-rim: linear-gradient(180deg in srgb, rgb(0 0 0 / 0.133) 0%, rgb(0 0 0 / 0.012) 100%);
-    --raised-hover-rim: linear-gradient(
-      180deg in srgb,
-      rgb(0 0 0 / 0.133) 0%,
-      rgb(0 0 0 / 0.012) 100%
-    );
+    --raised-rim: var(--outline-control-edge);
+    --raised-hover-rim: var(--outline-control-edge);
     --raised-shadow: 0 0 #0000;
     --raised-hover-shadow: 0 0 #0000;
     --raised-label: oklch(from var(--foreground) calc(l - 0.069) c h);
@@ -4860,34 +4874,32 @@ html:root[data-theme-id="t3-code-classic"] .surface-palette {
     --destructive-shadow: 0 0 #0000;
     --destructive-label: #fff;
     --danger-hover-fill: var(--ss-hover-layer), var(--raised-fill);
-    --danger-hover-rim: linear-gradient(
-      180deg in srgb,
-      rgb(0 0 0 / 0.133) 0%,
-      rgb(0 0 0 / 0.012) 100%
-    );
+    --danger-hover-rim: var(--outline-control-edge);
     --pill-fill: linear-gradient(
       oklch(from var(--ss-background) calc(l - 0.018) c h),
       oklch(from var(--ss-background) calc(l - 0.018) c h)
     );
-    --pill-rim: linear-gradient(180deg in srgb, rgb(0 0 0 / 0.133) 0%, rgb(0 0 0 / 0.012) 100%);
+    --pill-rim: var(--outline-control-edge);
     --pill-shadow: 0 0 #0000;
     --tray-fill: linear-gradient(
       oklch(from var(--ss-background) calc(l + 0.015) c h),
       oklch(from var(--ss-background) calc(l + 0.015) c h)
     );
-    --tray-stroke: rgb(0 0 0 / 0.031);
+    --tray-stroke: transparent;
     --tray-shadow: none;
     --composer-fill: linear-gradient(
       oklch(from var(--ss-background) calc(l + 0.03) c h),
       oklch(from var(--ss-background) calc(l + 0.03) c h)
     );
-    --composer-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.133);
+    --composer-shadow: inset 0 0 0 1px var(--outline-control-line);
   }
 
   :root.dark[data-surface-style="gradient-rim-everywhere"] > body,
   :root.dark [data-surface-preview="gradient-rim-everywhere"],
   :root.black-chrome[data-surface-style="gradient-rim-everywhere"] [data-chrome-scope] {
     --ss-background: oklch(from var(--background) max(l, 0.195734) c h);
+    --outline-control-alpha: 10%;
+    --outline-container-alpha: 7%;
     --lit-fill: linear-gradient(
       oklch(from var(--primary) calc(l - 0.006) c h),
       oklch(from var(--primary) calc(l - 0.006) c h)
@@ -4906,16 +4918,8 @@ html:root[data-theme-id="t3-code-classic"] .surface-palette {
       oklch(from var(--ss-background) calc(l + 0.065) c h)
     );
     --raised-hover-fill: var(--ss-hover-layer), var(--raised-fill);
-    --raised-rim: linear-gradient(
-      180deg in srgb,
-      rgb(255 255 255 / 0.22) 0%,
-      rgb(255 255 255 / 0.02) 100%
-    );
-    --raised-hover-rim: linear-gradient(
-      180deg in srgb,
-      rgb(255 255 255 / 0.22) 0%,
-      rgb(255 255 255 / 0.02) 100%
-    );
+    --raised-rim: var(--outline-control-edge);
+    --raised-hover-rim: var(--outline-control-edge);
     --raised-shadow: 0 0 #0000;
     --raised-hover-shadow: 0 0 #0000;
     --raised-label: oklch(from var(--foreground) calc(l + 0.055) c h);
@@ -4933,32 +4937,24 @@ html:root[data-theme-id="t3-code-classic"] .surface-palette {
     --destructive-shadow: 0 0 #0000;
     --destructive-label: #fff;
     --danger-hover-fill: var(--ss-hover-layer), var(--raised-fill);
-    --danger-hover-rim: linear-gradient(
-      180deg in srgb,
-      rgb(255 255 255 / 0.22) 0%,
-      rgb(255 255 255 / 0.02) 100%
-    );
+    --danger-hover-rim: var(--outline-control-edge);
     --pill-fill: linear-gradient(
       oklch(from var(--ss-background) calc(l - 0.032) c h),
       oklch(from var(--ss-background) calc(l - 0.032) c h)
     );
-    --pill-rim: linear-gradient(
-      180deg in srgb,
-      rgb(255 255 255 / 0.22) 0%,
-      rgb(255 255 255 / 0.02) 100%
-    );
+    --pill-rim: var(--outline-control-edge);
     --pill-shadow: 0 0 #0000;
     --tray-fill: linear-gradient(
       oklch(from var(--ss-background) calc(l + 0.026) c h),
       oklch(from var(--ss-background) calc(l + 0.026) c h)
     );
-    --tray-stroke: rgb(255 255 255 / 0.051);
+    --tray-stroke: transparent;
     --tray-shadow: none;
     --composer-fill: linear-gradient(
       oklch(from var(--ss-background) calc(l + 0.065) c h),
       oklch(from var(--ss-background) calc(l + 0.065) c h)
     );
-    --composer-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.22);
+    --composer-shadow: inset 0 0 0 1px var(--outline-control-line);
   }
 
   :root.dark[data-surface-style]:not(
@@ -5133,6 +5129,16 @@ html:root[data-theme-id="t3-code-classic"] .surface-palette {
     --card-top: initial;
     --card-fill: var(--style-container-fill, var(--raised-fill));
     --card-settings-fill: var(--card-fill);
+    /* Settings panels here take the card's own fill. A settings card steps lighter in dark; in
+       light it keeps its fill, since the same boxes sit on grey wells, and takes a faint rim. */
+    --card-settings-step: light-dark(
+      transparent,
+      color-mix(in srgb, var(--foreground) 3%, transparent)
+    );
+    --card-settings-light-rim:
+      inset 0 1px light-dark(color-mix(in srgb, var(--foreground) 4%, transparent), transparent),
+      inset 0 0 0 1px light-dark(color-mix(in srgb, var(--foreground) 6%, transparent), transparent);
+    --card-settings-shadow: initial;
     --card-shadow: var(--raised-shadow);
     --popover-rim: var(--raised-rim);
     --popover-shadow: var(--raised-shadow);
@@ -5215,6 +5221,7 @@ html:root[data-theme-id="t3-code-classic"] .surface-palette {
     --card-settings-fill:
       linear-gradient(var(--flat-banner), var(--flat-banner)) padding-box,
       var(--flat-edge) border-box;
+    --card-settings-shadow: initial;
     --kbd-fill: linear-gradient(var(--flat-banner), var(--flat-banner));
     --kbd-popover-fill: var(--kbd-fill);
     --kbd-shadow: none;
@@ -5309,7 +5316,9 @@ html:root[data-theme-id="t3-code-classic"] .surface-palette {
       oklch(from var(--ss-background) calc(l + 0.105) c h)
     );
     --card-fill: var(--raised-fill);
-    --card-settings-fill: var(--raised-fill);
+    --card-settings-fill:
+      linear-gradient(var(--card-settings-step), var(--card-settings-step)), var(--raised-fill);
+    --card-settings-shadow: var(--card-settings-light-rim), var(--card-shadow);
     --tint-rim-top: 0%;
     --tint-rim-bottom: 0%;
     --kbd-on-destructive-foreground: #fff;
@@ -5463,7 +5472,10 @@ html:root[data-theme-id="t3-code-classic"] .surface-palette {
       )
     );
     --card-fill: var(--style-container-fill);
-    --card-settings-fill: var(--style-container-fill);
+    --card-settings-fill:
+      linear-gradient(var(--card-settings-step), var(--card-settings-step)),
+      var(--style-container-fill);
+    --card-settings-shadow: var(--card-settings-light-rim), var(--card-shadow);
     --popover-fill: var(--style-container-fill);
     --style-code-fill: var(--style-container-fill);
     --command-input-fill: var(--style-container-fill);
@@ -5471,6 +5483,12 @@ html:root[data-theme-id="t3-code-classic"] .surface-palette {
     --table-header-fill: var(--style-container-fill);
     --bubble-fill: var(--style-container-fill);
     --composer-banner-fill: var(--style-container-fill);
+    /* The ghost hover's split, averaged into one smooth fall for faces taller than a line. */
+    --ghost-smooth-fill: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--foreground) 11%, transparent),
+      color-mix(in srgb, var(--foreground) 6%, transparent)
+    );
     --well-fill: linear-gradient(
       180deg in srgb,
       light-dark(
@@ -5518,6 +5536,46 @@ html:root[data-theme-id="t3-code-classic"] .surface-palette {
     .chat-markdown-table-container {
     --well-fill: var(--style-container-fill);
   }
+
+  /* Two-line cards and notes take the split's smooth twin when selected or hovered: a split at
+     half height would run between their lines. Single-line rows keep the split. */
+  :root:is([data-surface-style="aqua-gloss-full"], [data-surface-style="aqua-blue"])
+    :where([data-slot="provider-card"], [role="radio"].rounded-card, p.surface-selected-soft):not(
+      [data-surface-preview] *
+    ),
+  :is([data-surface-preview="aqua-gloss-full"], [data-surface-preview="aqua-blue"])
+    :where([data-slot="provider-card"], [role="radio"].rounded-card, p.surface-selected-soft) {
+    --selected-fill: var(--ghost-smooth-fill);
+    --selected-soft-fill: var(--ghost-smooth-fill);
+    --ghost-hover-fill: var(--ghost-smooth-fill);
+  }
+
+  /* A search match is a run of text, not an object: the hover's flat average, no sheen. */
+  :root:is([data-surface-style="aqua-gloss-full"], [data-surface-style="aqua-blue"])
+    mark.surface-selected-soft:not([data-surface-preview] *),
+  :is([data-surface-preview="aqua-gloss-full"], [data-surface-preview="aqua-blue"])
+    mark.surface-selected-soft {
+    --selected-soft-fill: linear-gradient(
+      color-mix(in srgb, var(--foreground) 8%, transparent),
+      color-mix(in srgb, var(--foreground) 8%, transparent)
+    );
+  }
+
+  /* The blue pill's only error-colored mark is the stop square; it takes the pill's label color,
+     since the error red on the jelly read 1.0 to 1.6:1. */
+  :root[data-surface-style="aqua-blue"] [data-composer-send-pill]:not([data-surface-preview] *),
+  [data-surface-preview="aqua-blue"] [data-composer-send-pill] {
+    --error-foreground: var(--pill-icon);
+  }
+
+  /* Alerts are containers: the tint's split would cross between their title and description.
+     Tinted buttons keep it. */
+  :root:is([data-surface-style="aqua-gloss-full"], [data-surface-style="aqua-blue"])
+    [role="alert"]:is(.surface-tint, .surface-tint-fill):not([data-surface-preview] *),
+  :is([data-surface-preview="aqua-gloss-full"], [data-surface-preview="aqua-blue"])
+    [role="alert"]:is(.surface-tint, .surface-tint-fill) {
+    --tint-overlay: linear-gradient(180deg, #ffffff14, #00000006);
+  }
 }
 
 :root[data-surface-style]:not([data-surface-style="gradient-rim"], [data-surface-style="flat"])
@@ -5549,6 +5607,8 @@ html:root[data-theme-id="t3-code-classic"] .surface-palette {
 @layer material {
   :root:is([data-surface-style="aqua-gloss-full"], [data-surface-style="aqua-blue"])
     [data-app-sidebar] {
+    /* The current row is three lines tall: a smooth fall from a lit top, never the split. */
+    --sidebar-row-active-sheen: linear-gradient(rgb(255 255 255 / 0.5), rgb(0 0 0 / 0.035));
     @variant dark {
       --contrast-placeholder: color-mix(in oklab, var(--foreground) 85%, var(--background));
       --well-fill: linear-gradient(
@@ -5556,24 +5616,54 @@ html:root[data-theme-id="t3-code-classic"] .surface-palette {
         oklch(from var(--ss-background) calc(l + 0.045) c h) 0%,
         oklch(from var(--ss-background) calc(l + 0.015) c h) 100%
       );
+      --sidebar-row-active-sheen: linear-gradient(
+        rgb(255 255 255 / 0.07),
+        rgb(255 255 255 / 0.015)
+      );
     }
   }
 
-  /* Rim surfaces use the secondary face and its fading edge, with no drop shadow. */
+  /* Outline containers: one quiet line on a fill a step under the controls, so a control inside
+     a card is told apart by its own line and fill. Per-row repeats (key caps, badges, selected
+     rows) take a tint and no line, as in Flat. */
   :root[data-surface-style="gradient-rim-everywhere"] > body,
   [data-surface-preview="gradient-rim-everywhere"],
   :root.black-chrome[data-surface-style="gradient-rim-everywhere"] [data-chrome-scope] {
-    --popover-rim: var(--raised-rim);
-    --card-fill: var(--raised-fill);
+    --outline-control-line: color-mix(
+      in srgb,
+      var(--foreground) calc(var(--outline-control-alpha) + var(--appearance-contrast-border-boost)),
+      transparent
+    );
+    --outline-container-line: color-mix(
+      in srgb,
+      var(--foreground)
+        calc(var(--outline-container-alpha) + var(--appearance-contrast-border-boost)),
+      transparent
+    );
+    --outline-control-edge: linear-gradient(
+      var(--outline-control-line),
+      var(--outline-control-line)
+    );
+    --outline-container-edge: linear-gradient(
+      var(--outline-container-line),
+      var(--outline-container-line)
+    );
+    --outline-tint: linear-gradient(
+      color-mix(in srgb, var(--foreground) 8%, transparent),
+      color-mix(in srgb, var(--foreground) 8%, transparent)
+    );
+    --popover-rim: var(--outline-container-edge);
+    --card-fill: var(--tray-fill);
     --card-settings-fill: var(--card-fill);
-    --card-rim: var(--raised-rim);
+    --card-rim: var(--outline-container-edge);
     --card-background:
       var(--card-fill) padding-box, var(--card-rim) border-box, var(--card-fill) border-box;
     --card-settings-background: var(--card-background);
+    --badge-background: var(--outline-tint);
     --tint-fill-top: 10%;
     --tint-fill-bottom: 10%;
-    --tint-rim-top: 40%;
-    --tint-rim-bottom: 4%;
+    --tint-rim-top: 24%;
+    --tint-rim-bottom: 24%;
     --well-switch-fill: var(--raised-fill);
     --gloss-thumb-fill: linear-gradient(var(--primary-foreground), var(--primary-foreground));
     --gloss-off-thumb-fill: linear-gradient(
@@ -5583,13 +5673,14 @@ html:root[data-theme-id="t3-code-classic"] .surface-palette {
     --thumb-shadow: 0 0 #0000;
     --slider-thumb-shadow: var(--raised-shadow);
     --kbd-on-destructive-foreground: #fff;
-    --kbd-fill: var(--raised-fill);
+    --kbd-fill: var(--outline-tint);
     --kbd-popover-fill: var(--kbd-fill);
-    --kbd-shadow:
-      inset 0 1px color-mix(in srgb, var(--foreground) 22%, transparent),
-      inset 0 -1px color-mix(in srgb, var(--foreground) 2%, transparent);
-    --selected-fill: var(--raised-fill);
-    --selected-shadow: var(--kbd-shadow);
+    --kbd-shadow: 0 0 #0000;
+    --selected-fill: linear-gradient(
+      color-mix(in srgb, var(--foreground) 12%, transparent),
+      color-mix(in srgb, var(--foreground) 12%, transparent)
+    );
+    --selected-shadow: 0 0 #0000;
     --selected-boost-fill: transparent;
     --selected-boost-rim: color-mix(
       in srgb,
