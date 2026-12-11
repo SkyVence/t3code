@@ -198,7 +198,9 @@ jobs:
           set -euo pipefail
           vp fmt apps/*/src/i18n/translations/*.json
           if ! git diff --quiet; then
-            git commit -qam "chore(i18n): format merged translation catalogs"
+            # The Vite+ pre-commit hook (`vp staged` → `vp lint`) needs the oxlint plugin, which the
+            # filtered release install does not pull in; lint is a no-op for JSON catalogs anyway.
+            git commit --no-verify -qam "chore(i18n): format merged translation catalogs"
           fi
 
       - name: Install Linux build packages
