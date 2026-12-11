@@ -9,7 +9,6 @@ import { queuedRunEditBlockedReason } from "@t3tools/client-runtime/queued-run-e
 import { ScrollToEndButton } from "./chat/TimelineOverlays";
 import { usePasteToFocusComposer } from "./chat/usePasteToFocusComposer";
 import { useFocusComposerOnThreadOpen } from "./chat/useFocusComposerOnThreadOpen";
-import { configuredHostedAppUrl } from "../hostedPairing";
 import {
   announcedRun,
   isDetailBehindShell,
@@ -156,7 +155,6 @@ import { formatModelSlugName, resolveSelectableModel } from "@t3tools/shared/mod
 import { projectScriptCwd, resolveProjectScripts } from "@t3tools/shared/projectScripts";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { orchestrationV2WorktreePending } from "@t3tools/shared/orchestrationV2ThreadError";
-import { resolveThreadReferenceCopyTarget } from "@t3tools/client-runtime/thread-reference";
 import { resolveTerminalSessionLabel } from "@t3tools/shared/terminalLabelsCopy";
 import { useAtomValue } from "@effect/atom-react";
 import {
@@ -207,10 +205,13 @@ import { type LegendListRef } from "@legendapp/list/react";
 import { useWorkspaceRevision } from "../hooks/useWorkspaceRevision";
 import { DEFAULT_INTERACTION_MODE, type ChatMessage } from "../types";
 import { buildThreadRouteParams } from "../threadRoutes";
+import { isCommandPaletteOpen } from "../commandPaletteBus";
 import { useTheme } from "../hooks/useTheme";
 import { selectFocusedTab } from "../layout/layoutModel";
 import { useLayoutStore } from "../layout/layoutStore";
-import { copyThreadReference } from "../lib/copyThreadReference";
+import { copyActiveReference } from "../lib/copyThreadReference";
+import { toggleFocusedSidePaneFill } from "../layout/layoutActions";
+import { registerMenuAction } from "../shortcuts/dispatcher";
 import { subscribeSnapShotComposerFocus } from "../lib/desktopSnapShot";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import { FileMetadataThreadProvider } from "../hooks/FileMetadataThreadProvider";
@@ -279,7 +280,7 @@ import { usePanelAnimationSettings, usePanelPresence } from "../panelAnimations"
 import { useNewThreadHandler } from "../hooks/useHandleNewThread";
 import { useWorktreeRepositoryChoices } from "../hooks/useWorktreeRepositoryChoices";
 import { useRememberedWorktreeRepositories } from "../worktreeRepositoryChoiceStore";
-import { useOpenPanelPullRequestUrl } from "../hooks/useOpenPanelPullRequestUrl";
+import { useActiveCopyReferenceReader } from "../hooks/useActiveCopyReferenceTarget";
 import { isBrowserFocused } from "../lib/previewFocus";
 import { getTerminalFocusOwner } from "../lib/terminalFocus";
 import { draftModelSelectionApplies, threadHasStarted } from "../lib/chatThreadActions";
@@ -2875,29 +2876,25 @@ export default function ChatView(props: ChatViewProps) {
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- The scroll-to-bottom button changes the overlay's height without resizing the observed node first.
     showScrollToBottom,
   ]);
-  const openPanelPullRequestUrl = useOpenPanelPullRequestUrl(activeThreadRef);
-  const activeThreadReferenceCopyTarget =
-    activeThreadRef === null || !isServerThread
-      ? null
-      : resolveThreadReferenceCopyTarget(
-          {
+  const readActiveThreadReferenceCopyTarget = useActiveCopyReferenceReader({
+    panelRef: embedded ? null : activeThreadRef,
+    workspaceRoot: gitCwd ?? activeProjectCwd ?? null,
+    thread:
+      activeThreadRef === null || !isServerThread
+        ? null
+        : {
             threadRef: activeThreadRef,
             title: activeThread?.title ?? "",
-            openPanelPullRequestUrl,
-            pullRequests: (activeThreadShell ?? activeThread)?.pullRequests,
-            linkedPullRequestUrl:
-              linkedThreadPullRequest?.url ??
-              activeThreadShell?.branchPullRequest?.url ??
-              activeThread?.branchPullRequest?.url ??
-              null,
-            hostedAppUrl: configuredHostedAppUrl(),
+            pullRequests: activeThread?.pullRequests,
+            linkedPullRequestUrl: linkedThreadPullRequest?.url ?? null,
           },
-          messages,
-        );
+  });
   const copyActiveThreadReference = () => {
-    if (activeThreadReferenceCopyTarget === null) return;
-    void copyThreadReference(activeThreadReferenceCopyTarget);
+    const target = readActiveThreadReferenceCopyTarget();
+    if (target === null) return;
+    void copyActiveReference(target, { notifySuccess: true });
   };
+  const copyActiveThreadReferenceStable = useStableCallback(copyActiveThreadReference);
   const pullRequestPanelTarget = activeThread
     ? threadPullRequestPanelTarget({
         projectId: activeThread.projectId,
@@ -3469,7 +3466,7 @@ export default function ChatView(props: ChatViewProps) {
             }
           }
         }
-        if (activeThreadReferenceCopyTarget === null) return false;
+        if (readActiveThreadReferenceCopyTarget() === null) return false;
         if (!event.repeat) copyActiveThreadReference();
       },
       "chat.find": () => {
@@ -3522,6 +3519,41 @@ export default function ChatView(props: ChatViewProps) {
       return script ? () => void runProjectScriptStable(script) : undefined;
     },
   });
+
+  const toggleSidePaneFromMenuStable = useStableCallback(() => {
+    rightPanelShortcuts["rightPanel.toggle"]();
+  });
+  const closeActiveRightPanelSurfaceStable = useStableCallback(() => {
+    if (activeThreadRef === null) return;
+    const rightPanels = useRightPanelStore.getState();
+    const active = selectActiveRightPanelSurface(rightPanels.byThreadKey, activeThreadRef);
+    if (active === null) rightPanels.close(activeThreadRef);
+    else rightPanels.closeSurface(activeThreadRef, active.id);
+  });
+  // A focused desktop browser page forwards these chords as menu actions.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- registers the desktop menu actions that toggle or close the right panel
+  useEffect(() => {
+    if (embedded || backgroundThread) return;
+    const disposers = [
+      registerMenuAction("rightPanel.toggle", toggleSidePaneFromMenuStable),
+      registerMenuAction("rightPanel.toggleMaximized", () => {
+        toggleFocusedSidePaneFill();
+      }),
+      registerMenuAction("rightPanel.close", closeActiveRightPanelSurfaceStable),
+      registerMenuAction("thread.copyReference", () => {
+        if (!isCommandPaletteOpen()) copyActiveThreadReferenceStable();
+      }),
+    ];
+    return () => {
+      for (const dispose of disposers) dispose();
+    };
+  }, [
+    embedded,
+    backgroundThread,
+    toggleSidePaneFromMenuStable,
+    closeActiveRightPanelSurfaceStable,
+    copyActiveThreadReferenceStable,
+  ]);
 
   usePasteToFocusComposer(embedded ? null : activeThreadId, composerRef);
   // A delegated task is a remote thread's subagent.

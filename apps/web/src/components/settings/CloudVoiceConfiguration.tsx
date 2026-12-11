@@ -382,17 +382,6 @@ export function CloudVoiceConfiguration({
 
   const keyField = (
     <>
-      {provider === "openrouter" && connected && (
-        <OpenRouterSignIn
-          prepared={prepared}
-          disabled={busy}
-          onSignedIn={() => {
-            refresh();
-            if (!active) enable();
-            close();
-          }}
-        />
-      )}
       {/* OpenRouter's sign-in divider names the key field instead. */}
       {provider !== "openrouter" && <Label htmlFor="voice-cloud-key">{gt`API key`}</Label>}
       <div className="flex min-w-0 items-start gap-2">
@@ -519,113 +508,130 @@ export function CloudVoiceConfiguration({
                 <T>Checking for an API key…</T>
               </p>
             ) : routed ? (
-              <form
-                id={formId}
-                className="grid gap-3"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  void submit();
-                }}
-              >
-                {custom && (
-                  <>
-                    <div className="grid gap-2">
-                      <Label htmlFor="voice-cloud-name">
-                        <T>Name</T>
-                      </Label>
-                      <Input
-                        id="voice-cloud-name"
-                        placeholder={gt`Custom endpoint`}
-                        value={endpointName}
-                        maxLength={64}
-                        disabled={busy || !canManage}
-                        autoComplete="off"
-                        onChange={(event) => setNameDraft(event.target.value)}
-                      />
-                      <p className="text-body text-muted-foreground">
-                        <T>
-                          Every device connected to <Var>{environment.label}</Var> sees this name.
-                        </T>
-                      </p>
-                    </div>
-                    <div className="grid gap-2">
-                      <Label htmlFor="voice-cloud-endpoint">
-                        <T>Endpoint URL</T>
-                      </Label>
-                      <Input
-                        id="voice-cloud-endpoint"
-                        placeholder="https://example.com/v1"
-                        value={endpoint}
-                        disabled={busy || !canManage}
-                        autoComplete="off"
-                        spellCheck={false}
-                        aria-invalid={endpoint.trim() !== "" && !endpointReady}
-                        aria-describedby="voice-cloud-endpoint-help voice-cloud-endpoint-error"
-                        onChange={(event) => setEndpointDraft(event.target.value)}
-                      />
-                      <p id="voice-cloud-endpoint-help" className="text-body text-muted-foreground">
-                        <T>
-                          An OpenAI-compatible base URL such as https://example.com/v1, or the full
-                          URL to post recordings to. Use https unless the endpoint is on a network
-                          you trust.
-                        </T>
-                      </p>
-                      {postUrl ? (
-                        <p className="truncate text-meta text-muted-foreground">
+              <div className="grid gap-2">
+                {/* Sign-in has its own code form, which must not nest in the key form. */}
+                {editingKey && provider === "openrouter" && connected && (
+                  <OpenRouterSignIn
+                    prepared={prepared}
+                    disabled={busy}
+                    onSignedIn={() => {
+                      refresh();
+                      if (!active) enable();
+                      close();
+                    }}
+                  />
+                )}
+                <form
+                  id={formId}
+                  className="grid gap-3"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    void submit();
+                  }}
+                >
+                  {custom && (
+                    <>
+                      <div className="grid gap-2">
+                        <Label htmlFor="voice-cloud-name">
+                          <T>Name</T>
+                        </Label>
+                        <Input
+                          id="voice-cloud-name"
+                          placeholder={gt`Custom endpoint`}
+                          value={endpointName}
+                          maxLength={64}
+                          disabled={busy || !canManage}
+                          autoComplete="off"
+                          onChange={(event) => setNameDraft(event.target.value)}
+                        />
+                        <p className="text-body text-muted-foreground">
                           <T>
-                            Recordings are posted to <Var>{postUrl}</Var>
+                            Every device connected to <Var>{environment.label}</Var> sees this name.
                           </T>
                         </p>
-                      ) : null}
-                      {endpoint.trim() && !endpointReady ? (
+                      </div>
+                      <div className="grid gap-2">
+                        <Label htmlFor="voice-cloud-endpoint">
+                          <T>Endpoint URL</T>
+                        </Label>
+                        <Input
+                          id="voice-cloud-endpoint"
+                          placeholder="https://example.com/v1"
+                          value={endpoint}
+                          disabled={busy || !canManage}
+                          autoComplete="off"
+                          spellCheck={false}
+                          aria-invalid={endpoint.trim() !== "" && !endpointReady}
+                          aria-describedby="voice-cloud-endpoint-help voice-cloud-endpoint-error"
+                          onChange={(event) => setEndpointDraft(event.target.value)}
+                        />
                         <p
-                          id="voice-cloud-endpoint-error"
-                          className="text-body text-destructive"
-                          role="alert"
+                          id="voice-cloud-endpoint-help"
+                          className="text-body text-muted-foreground"
                         >
-                          <T>Enter an http or https URL.</T>
+                          <T>
+                            An OpenAI-compatible base URL such as https://example.com/v1, or the
+                            full URL to post recordings to. Use https unless the endpoint is on a
+                            network you trust.
+                          </T>
                         </p>
-                      ) : null}
-                    </div>
-                    <div className="grid gap-2">
-                      <Label htmlFor="voice-cloud-model">
-                        <T>Model</T>
-                      </Label>
-                      <Input
-                        id="voice-cloud-model"
-                        placeholder="whisper-1"
-                        value={model}
-                        disabled={busy || !canManage}
-                        autoComplete="off"
-                        spellCheck={false}
-                        aria-describedby="voice-cloud-model-help"
-                        onChange={(event) => setModelDraft(event.target.value)}
-                      />
-                      <p id="voice-cloud-model-help" className="text-body text-muted-foreground">
-                        <T>
-                          Sent as the model field. Leave blank if the endpoint doesn’t take one.
-                        </T>
-                      </p>
-                    </div>
-                  </>
-                )}
-                {editingKey ? (
-                  <div className="grid gap-2">{keyField}</div>
-                ) : !saved ? (
-                  <p>
-                    <T>
-                      Ask an administrator on <Var>{environment.label}</Var> to add an API key.
-                    </T>
-                  </p>
-                ) : (
-                  <p className="text-body text-muted-foreground">
-                    <T>
-                      Uses the API key saved on <Var>{environment.label}</Var>. This choice applies
-                      only to this device.
-                    </T>
-                  </p>
-                )}
-              </form>
+                        {postUrl ? (
+                          <p className="truncate text-meta text-muted-foreground">
+                            <T>
+                              Recordings are posted to <Var>{postUrl}</Var>
+                            </T>
+                          </p>
+                        ) : null}
+                        {endpoint.trim() && !endpointReady ? (
+                          <p
+                            id="voice-cloud-endpoint-error"
+                            className="text-body text-destructive"
+                            role="alert"
+                          >
+                            <T>Enter an http or https URL.</T>
+                          </p>
+                        ) : null}
+                      </div>
+                      <div className="grid gap-2">
+                        <Label htmlFor="voice-cloud-model">
+                          <T>Model</T>
+                        </Label>
+                        <Input
+                          id="voice-cloud-model"
+                          placeholder="whisper-1"
+                          value={model}
+                          disabled={busy || !canManage}
+                          autoComplete="off"
+                          spellCheck={false}
+                          aria-describedby="voice-cloud-model-help"
+                          onChange={(event) => setModelDraft(event.target.value)}
+                        />
+                        <p id="voice-cloud-model-help" className="text-body text-muted-foreground">
+                          <T>
+                            Sent as the model field. Leave blank if the endpoint doesn’t take one.
+                          </T>
+                        </p>
+                      </div>
+                    </>
+                  )}
+                  {editingKey ? (
+                    <div className="grid gap-2">{keyField}</div>
+                  ) : !saved ? (
+                    <p>
+                      <T>
+                        Ask an administrator on <Var>{environment.label}</Var> to add an API key.
+                      </T>
+                    </p>
+                  ) : (
+                    <p className="text-body text-muted-foreground">
+                      <T>
+                        Uses the API key saved on <Var>{environment.label}</Var>. This choice
+                        applies only to this device.
+                      </T>
+                    </p>
+                  )}
+                </form>
+              </div>
             ) : editingKey ? (
               <form
                 id={formId}
