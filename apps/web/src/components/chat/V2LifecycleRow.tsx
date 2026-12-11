@@ -96,6 +96,7 @@ export function V2LifecycleRow(props: {
   const gt = useGT();
   const m = useMessages();
   if (item.type === "run_interrupt_result") {
+    const reason = runStopReasonLabel(item.message, m);
     return (
       <>
         <TimelineSystemDivider

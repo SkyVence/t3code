@@ -20,6 +20,7 @@ import { m as mNow, type MessageResolver, useMessages } from "../../i18n/message
 import type { DetailRoutes } from "../../routes.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
 import { environmentThreadShells, threadEnvironment } from "../../state/threads.ts";
+import { GlassSurface } from "../../ui/GlassSurface.tsx";
 import { Icon } from "../../ui/Icon.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
 import { ScrollPage } from "../../ui/ScrollPage.tsx";

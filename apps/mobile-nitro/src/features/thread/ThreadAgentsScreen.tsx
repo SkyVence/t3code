@@ -343,7 +343,7 @@ function AgentRow(props: {
         {detail === null ? null : (
           <Text
             fontSize={12}
-            color={row.status === "failed" ? theme.danger : theme.muted}
+            color={row.status === "failed" ? theme.closed : theme.muted}
             numberOfLines={3}
           >
             {detail}

@@ -120,6 +120,13 @@
   "d203713c8ff65b1e": "PR",
   "307416b42698c471": "Ärenden",
   "9549028c19657d3b": "Arbetsflöde",
+  "875130258f1dc96e": [
+    "Det gick inte att ladda upp ”",
+    [
+      "name"
+    ],
+    "”. Kontrollera anslutningen och försök igen."
+  ],
   "f080d6e3b4b5fd44": [
     "Ta bort bilagor tills det finns högst ",
     [
@@ -176,6 +183,7 @@
   "a2a632e48a4cb54c": "Projektet har inte lästs in än.",
   "8ad88d03b55218b9": "Ingen modell är tillgänglig i den här miljön.",
   "adfbaeb670de7c00": "Utkasten behålls i den här sessionen men kunde inte sparas på den här enheten.",
+  "170a65c89426fe11": "Kunde inte starta tråden",
   "fc1c573f44c6329b": "Tråden kunde inte startas.",
   "09c44e6aaef78c23": "Pull requesten kunde inte checkas ut.",
   "370aa14a5261f671": "PR:ens worktree har lokala ändringar och kunde inte uppdateras till PR:ens head. Lös dem innan du försöker igen.",
@@ -1180,7 +1188,6 @@
   "4aaff4a18bbcecf1": "Ta bort",
   "05c448e34ad034e3": "Kunde inte ta bort den väntande uppgiften",
   "83a3930d77ed6c30": "Uppgiften skickas.",
-  "170a65c89426fe11": "Kunde inte starta tråden",
   "ee0820e62d23424b": "Skickas när miljön ansluter igen.",
   "0664e8245ff87941": [
     "Skickas när ",
@@ -4825,6 +4832,8 @@
   "098016eeb5240d42": "Mall för sammanslagningsnyckel",
   "5984e018661f9cab": "Sammanslagningsfönster (sekunder, 10–3600)",
   "b98c377bedb0388e": "Sammanslagning kör den senaste nyttolasten när fönstret från den första leveransen stängs. Tomma nycklar körs som vanligt.",
+  "c582e63ceef6b938": "Kontrollskript (valfritt)",
+  "88ce790ab2ad728f": "Körs före varje schemalagd körning. Agenten startar bara om skriptet avslutas med 0.",
   "c1f15438a2629bc7": "Aktiverad",
   "732147fca729ea83": "Skapa uppgift",
   "bfea440b9c1f4c9d": "Spara ändringar",
@@ -5180,6 +5189,7 @@
     "”."
   ],
   "92d06a062c5b5236": "Lägg till miljö",
+  "caba0d2991f8a230": "Avancerat",
   "fe315230bfb476ef": "Transkriberingsmodeller",
   "5dcbe777fa8e5518": "Molnleverantörer",
   "0fbd3d602ac34d33": "Leverantör",
@@ -5523,6 +5533,38 @@
       "title"
     ]
   ],
+  "44efb3045fac788d": "Avbryt nedladdning",
+  "9915f362476c5c3d": [
+    "Redo på ",
+    [
+      "environment"
+    ]
+  ],
+  "44393bcb4395f090": [
+    "Rekommenderas för ",
+    [
+      "language"
+    ],
+    " · ",
+    [
+      "size"
+    ]
+  ],
+  "fe5ad1d5661bd858": "Ladda ned",
+  "fafccd7fbcb05edd": [
+    "Ladda ner ",
+    [
+      "size"
+    ],
+    " och använda den för transkribering?"
+  ],
+  "f48e45a740513248": [
+    "Ljudet skickas via ",
+    [
+      "environment"
+    ],
+    " med dess API-nyckel."
+  ],
   "4c038f36c3acf7ca": [
     "Metod på ",
     [
@@ -5538,6 +5580,9 @@
   "cf7b299d62d7e728": "Inte längre parkopplad",
   "98bc1a76b6820fb6": "On-device transcription is not available on this device. Choose a connected environment above to transcribe with a local server model or a cloud provider.",
   "c02995cbae1365a0": "Dictation on this device needs iOS 26 or later, a supported device, and a supported language. Choose a connected environment above to transcribe on a server or cloud provider.",
+  "bc80ec6e30170e5f": "Transkribering på enheten",
+  "5d91deb6e6c5cb88": "Redo",
+  "b4239818d2052662": "Inte tillgängligt på den här enheten",
   "52b49895273b823e": "Mikrofonåtkomst",
   "73e8f5b4ef64f915": "Tillåt mikrofonåtkomst för att spela in och se dina mikrofoner.",
   "1af77ca9175754fc": [
@@ -5548,7 +5593,9 @@
     " i Inställningar för att använda röstinmatning."
   ],
   "71ed2e273170fb9a": "Tillåt mikrofonåtkomst",
-  "8826d571202a4a94": "Föredragen ordning",
+  "e88db7d860006478": "Modeller, molnleverantörer och mikrofoner",
+  "514df1d43762b1f4": "Välj en miljö under Transkribera på för att hantera dess modeller och molnleverantör.",
+  "5e35e364facce359": "Mikrofoner",
   "62f9788402a6a6eb": "Voice input uses the first connected microphone in this list. Tap a row to reorder it. A wired or Bluetooth microphone is added by name when detected or used; swipe left on a named microphone to forget it.",
   "4e85a11ace639888": "Detect connected microphones",
   "9eb02ae37e08e478": [
@@ -5592,13 +5639,6 @@
   "6584426816280685": "Miljön är inte ansluten",
   "70db8b135e278033": "Kunde inte läsa in nycklar · Försök igen",
   "6c91097864a2f81e": "Kontrollerar API-nycklar…",
-  "f48e45a740513248": [
-    "Ljudet skickas via ",
-    [
-      "environment"
-    ],
-    " med dess API-nyckel."
-  ],
   "e4b437458f47d6e7": "Uppdatera miljön för att använda den här leverantören",
   "daac360334c954b6": "Set up this endpoint in T3 Code on web or desktop",
   "dd2d80a21f7be086": [
@@ -5733,15 +5773,6 @@
     ],
     " %"
   ],
-  "fe5ad1d5661bd858": "Ladda ned",
-  "fafccd7fbcb05edd": [
-    "Ladda ner ",
-    [
-      "size"
-    ],
-    " och använda den för transkribering?"
-  ],
-  "44efb3045fac788d": "Avbryt nedladdning",
   "ebaeeffa8f5c215f": "Använd den här modellen",
   "1fb72ef67210fc7b": "Ange ett namn för kontot.",
   "a51bc05af73b61af": [
@@ -18702,6 +18733,7 @@
     " s"
   ],
   "a0617ef433010e57": "PR",
+  "c58b93a7d1fc5b54": "Ärende",
   "bbb46141e6b2842e": "ID eller länk",
   "b6696b946a92478c": [
     [
@@ -22173,6 +22205,7 @@
   "a5bbe09b0c89d86c": "Sammanslagning kör den senaste nyttolasten när fönstret från den första leveransen stängs. Tomma nycklar körs som vanligt.",
   "0e2233fb297f7c07": "Intervall måste vara minst 1 minut. Uppdatera intervallet innan du sparar.",
   "5910fee0e62286fd": "Uppgiften kördes tidigare mer än en gång per minut. För att spara krävs ett intervall på minst 1 minut.",
+  "b751a2090c6d9411": "Körs före varje schemalagd körning. Agenten startar bara om skriptet avslutas med 0.",
   "831c6136a8c83755": "Tiden använder miljöns tidszon, som kan skilja sig från telefonens.",
   "377aa4ea24aa0c3b": "Spara uppgiften för att få dess webhook-URL.",
   "b10990191d5d5b76": "Signaturkontroll konfigurerad på skrivbordet/webben.",
@@ -22254,6 +22287,8 @@
   ],
   "8555dc2bbbcff497": "Diktering på den här enheten kräver Android 12 eller senare och Googles taltjänster med stöd för ditt språk. Tangentbordets röstinmatning är separat.",
   "f643b88554b29310": "Diktering på den här enheten kräver iOS 26 eller senare, en enhet som stöds och ett språk som stöds. Tangentbordets diktering är separat.",
+  "245c4473a9c5c88f": "Modeller",
+  "19263db00cd9f2e1": "Modeller, molnleverantörer, mikrofoner och uppläsning",
   "e24e7413a7f190ff": "Röstinmatning använder den första anslutna mikrofonen i listan. En trådbunden mikrofon eller Bluetooth-mikrofon läggs till med namn första gången du dikterar med den ansluten; fram till dess hamnar den under Annan. Svep åt vänster på en namngiven mikrofon för att glömma den. Android kan ändå använda en annan mikrofon om den föredragna inte kan dirigeras.",
   "a8d3f1c412a28aa6": "Röstinmatning använder den första anslutna mikrofonen i listan. En trådbunden mikrofon eller Bluetooth-mikrofon läggs till med namn första gången du dikterar med den ansluten; fram till dess hamnar den under Annan. Svep åt vänster på en namngiven mikrofon för att glömma den.",
   "149b7764c5cbf7b3": [
@@ -22339,6 +22374,12 @@
   ],
   "ad4b2266be8e33a7": [
     "Nedladdningsförlopp för ",
+    [
+      "model"
+    ]
+  ],
+  "488fc9e2bd5323f0": [
+    "Ladda ned ",
     [
       "model"
     ]
@@ -24402,6 +24443,8 @@
   "a3edb5a4f8bb2dce": "Stäng felet för röstinmatning",
   "e530f384a0d19632": "Avbryt diktering",
   "f03e8cc5b9869a42": "Avsluta diktering",
+  "27462e1470f4846e": "Förbereder röstinmatning",
+  "af3f008d527296eb": "Stoppa röstinmatning",
   "7b24d6356be51736": "Starta diktering",
   "28e0e9951a3121ab": [
     [

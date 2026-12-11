@@ -74,7 +74,7 @@ export function V2EventTimelineRow({ row }: { row: Extract<TimelineRow, { kind: 
       />
     );
   }
-  return (
+  const lifecycleRow = (
     <V2LifecycleRow
       environmentId={ctx.activeThreadEnvironmentId}
       item={item}
@@ -85,6 +85,7 @@ export function V2EventTimelineRow({ row }: { row: Extract<TimelineRow, { kind: 
       }
     />
   );
+  return lifecycleRow;
 }
 
 /** Subagents in a turn: one row each on the tool rows' rhythm, in the order they were started. */

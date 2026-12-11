@@ -24,6 +24,7 @@ import {
   type MarkdownImage,
   markdownLinksJson,
   markdownParts,
+  markdownWithHtmlImages,
   markdownWithMultilineFileLinks,
 } from "./markdownDocument.ts";
 import { fileLinkColor, markdownStyleJson, type MarkdownStyleVariant } from "./markdownStyle.ts";

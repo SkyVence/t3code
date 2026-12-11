@@ -121,6 +121,13 @@
   "d203713c8ff65b1e": "PRs",
   "307416b42698c471": "Issues",
   "9549028c19657d3b": "Workflow",
+  "875130258f1dc96e": [
+    "Não foi possível enviar '",
+    [
+      "name"
+    ],
+    "'. Verifique a conexão e tente novamente."
+  ],
   "f080d6e3b4b5fd44": [
     "Remova anexos até restarem no máximo ",
     [
@@ -177,6 +184,7 @@
   "a2a632e48a4cb54c": "Este projeto ainda não foi carregado.",
   "8ad88d03b55218b9": "Nenhum modelo disponível neste ambiente.",
   "adfbaeb670de7c00": "Os rascunhos são mantidos nesta sessão, mas não puderam ser salvos neste dispositivo.",
+  "170a65c89426fe11": "Não foi possível iniciar a thread",
   "fc1c573f44c6329b": "Não foi possível iniciar a thread.",
   "09c44e6aaef78c23": "Não foi possível fazer checkout do pull request.",
   "370aa14a5261f671": "O worktree do PR tem alterações locais e não pôde ser atualizado para o head do PR. Resolva-as antes de tentar novamente.",
@@ -1185,7 +1193,6 @@
   "4aaff4a18bbcecf1": "Excluir",
   "05c448e34ad034e3": "Não foi possível excluir a tarefa pendente",
   "83a3930d77ed6c30": "A tarefa está sendo enviada.",
-  "170a65c89426fe11": "Não foi possível iniciar a thread",
   "ee0820e62d23424b": "Será enviada quando o ambiente se reconectar.",
   "0664e8245ff87941": [
     "Será enviada quando ",
@@ -4824,6 +4831,8 @@
   "098016eeb5240d42": "Template da chave de agrupamento",
   "5984e018661f9cab": "Janela de agrupamento (segundos, 10–3600)",
   "b98c377bedb0388e": "O agrupamento executa o payload mais recente quando a janela iniciada pela primeira entrega fecha. Chaves vazias executam normalmente.",
+  "c582e63ceef6b938": "Script de verificação (opcional)",
+  "88ce790ab2ad728f": "Executa antes de cada execução agendada. O agente só começa se o script terminar com 0.",
   "c1f15438a2629bc7": "Ativada",
   "732147fca729ea83": "Criar tarefa",
   "bfea440b9c1f4c9d": "Salvar alterações",
@@ -5179,6 +5188,7 @@
     "”."
   ],
   "92d06a062c5b5236": "Adicionar ambiente",
+  "caba0d2991f8a230": "Avançado",
   "fe315230bfb476ef": "Modelos de transcrição",
   "5dcbe777fa8e5518": "Provedores na nuvem",
   "0fbd3d602ac34d33": "Provedor",
@@ -5522,6 +5532,38 @@
       "title"
     ]
   ],
+  "44efb3045fac788d": "Cancelar download",
+  "9915f362476c5c3d": [
+    "Pronto em ",
+    [
+      "environment"
+    ]
+  ],
+  "44393bcb4395f090": [
+    "Recomendado para ",
+    [
+      "language"
+    ],
+    " · ",
+    [
+      "size"
+    ]
+  ],
+  "fe5ad1d5661bd858": "Baixar",
+  "fafccd7fbcb05edd": [
+    "Baixar ",
+    [
+      "size"
+    ],
+    " e usá-lo para transcrição?"
+  ],
+  "f48e45a740513248": [
+    "O áudio é enviado por ",
+    [
+      "environment"
+    ],
+    " usando a chave de API dele."
+  ],
   "4c038f36c3acf7ca": [
     "Método em ",
     [
@@ -5537,6 +5579,9 @@
   "cf7b299d62d7e728": "Não está mais pareado",
   "98bc1a76b6820fb6": "On-device transcription is not available on this device. Choose a connected environment above to transcribe with a local server model or a cloud provider.",
   "c02995cbae1365a0": "Dictation on this device needs iOS 26 or later, a supported device, and a supported language. Choose a connected environment above to transcribe on a server or cloud provider.",
+  "bc80ec6e30170e5f": "Transcrição no dispositivo",
+  "5d91deb6e6c5cb88": "Pronto",
+  "b4239818d2052662": "Indisponível neste dispositivo",
   "52b49895273b823e": "Acesso ao microfone",
   "73e8f5b4ef64f915": "Permita o acesso ao microfone para gravar e ver seus microfones.",
   "1af77ca9175754fc": [
@@ -5547,7 +5592,9 @@
     " nos Ajustes para usar a entrada de voz."
   ],
   "71ed2e273170fb9a": "Permitir acesso ao microfone",
-  "8826d571202a4a94": "Ordem de preferência",
+  "e88db7d860006478": "Modelos, provedores na nuvem e microfones",
+  "514df1d43762b1f4": "Escolha um ambiente em Transcrever em para gerenciar os modelos e o provedor na nuvem dele.",
+  "5e35e364facce359": "Microfones",
   "62f9788402a6a6eb": "Voice input uses the first connected microphone in this list. Tap a row to reorder it. A wired or Bluetooth microphone is added by name when detected or used; swipe left on a named microphone to forget it.",
   "4e85a11ace639888": "Detect connected microphones",
   "9eb02ae37e08e478": [
@@ -5586,13 +5633,6 @@
   "6584426816280685": "Ambiente não conectado",
   "70db8b135e278033": "Não foi possível carregar as chaves · Tentar novamente",
   "6c91097864a2f81e": "Verificando chaves de API…",
-  "f48e45a740513248": [
-    "O áudio é enviado por ",
-    [
-      "environment"
-    ],
-    " usando a chave de API dele."
-  ],
   "e4b437458f47d6e7": "Atualize o ambiente para usar este provedor",
   "daac360334c954b6": "Set up this endpoint in T3 Code on web or desktop",
   "dd2d80a21f7be086": [
@@ -5726,15 +5766,6 @@
     ],
     "%"
   ],
-  "fe5ad1d5661bd858": "Baixar",
-  "fafccd7fbcb05edd": [
-    "Baixar ",
-    [
-      "size"
-    ],
-    " e usá-lo para transcrição?"
-  ],
-  "44efb3045fac788d": "Cancelar download",
   "ebaeeffa8f5c215f": "Usar este modelo",
   "1fb72ef67210fc7b": "Informe um nome para esta conta.",
   "a51bc05af73b61af": [
@@ -18694,6 +18725,7 @@
     "s"
   ],
   "a0617ef433010e57": "PR",
+  "c58b93a7d1fc5b54": "Issue",
   "bbb46141e6b2842e": "ID ou link",
   "b6696b946a92478c": [
     [
@@ -22190,6 +22222,7 @@
   "a5bbe09b0c89d86c": "O agrupamento executa o payload mais recente quando a janela iniciada pela primeira entrega fecha. Chaves vazias executam normalmente.",
   "0e2233fb297f7c07": "Os intervalos devem ser de pelo menos 1 minuto. Atualize este intervalo antes de salvar.",
   "5910fee0e62286fd": "Esta tarefa já foi executada mais de uma vez por minuto. Para salvar, é necessário um intervalo de pelo menos 1 minuto.",
+  "b751a2090c6d9411": "Executa antes de cada execução agendada. O agente só começa se o script terminar com 0.",
   "831c6136a8c83755": "O horário usa o fuso horário do ambiente, que pode ser diferente do seu celular.",
   "377aa4ea24aa0c3b": "Salve a tarefa para obter a URL do webhook.",
   "b10990191d5d5b76": "Verificação de assinatura configurada no desktop/web.",
@@ -22271,6 +22304,8 @@
   ],
   "8555dc2bbbcff497": "O ditado neste dispositivo exige Android 12 ou posterior e serviços de fala do Google que suportem seu idioma. A digitação por voz do seu teclado é separada.",
   "f643b88554b29310": "O ditado neste dispositivo exige iOS 26 ou posterior, um dispositivo compatível e um idioma compatível. O ditado do seu teclado é separado.",
+  "245c4473a9c5c88f": "Modelos",
+  "19263db00cd9f2e1": "Modelos, provedores na nuvem, microfones e leitura em voz alta",
   "e24e7413a7f190ff": "A entrada de voz usa o primeiro microfone conectado desta lista. Um microfone com fio ou Bluetooth é adicionado pelo nome na primeira vez que você dita com ele conectado; até lá, ele fica em Outros. Deslize para a esquerda em um microfone com nome para esquecê-lo. O Android ainda pode usar outro microfone se o preferido não puder ser roteado.",
   "a8d3f1c412a28aa6": "A entrada de voz usa o primeiro microfone conectado desta lista. Um microfone com fio ou Bluetooth é adicionado pelo nome na primeira vez que você dita com ele conectado; até lá, ele fica em Outros. Deslize para a esquerda em um microfone com nome para esquecê-lo.",
   "149b7764c5cbf7b3": [
@@ -22356,6 +22391,12 @@
   ],
   "ad4b2266be8e33a7": [
     "Progresso do download de ",
+    [
+      "model"
+    ]
+  ],
+  "488fc9e2bd5323f0": [
+    "Baixar ",
     [
       "model"
     ]
@@ -24433,6 +24474,8 @@
   "a3edb5a4f8bb2dce": "Dispensar erro da entrada de voz",
   "e530f384a0d19632": "Cancelar ditado",
   "f03e8cc5b9869a42": "Concluir ditado",
+  "27462e1470f4846e": "Preparando a entrada de voz",
+  "af3f008d527296eb": "Parar a entrada de voz",
   "7b24d6356be51736": "Iniciar ditado",
   "28e0e9951a3121ab": [
     [

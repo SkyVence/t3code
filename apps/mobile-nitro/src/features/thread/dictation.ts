@@ -14,15 +14,23 @@ import { alert, confirmAlert } from "../../ui/uikit.ts";
 import { globalVoiceSession, useGlobalVoiceInput } from "../voice/voiceSession.ts";
 
 const IDLE_STATE: VoiceInputState = { phase: "idle", error: null, errorAction: null };
+const EMPTY_LEVELS: ReadonlyArray<number> = [];
 
 export type Dictation = {
   readonly state: VoiceInputState;
   readonly isAvailable: boolean;
-  readonly elapsedSeconds: number;
   readonly levels: ReadonlyArray<number>;
+  /** The draft already had text when this recording began. */
+  readonly draftHadText: boolean;
   readonly start: () => void;
   readonly stop: () => void;
-  readonly cancel: () => void;
+  /** A send tapped while dictating waits for the transcript. */
+  readonly sendQueued: boolean;
+  /** The queued send's transcript is in the draft; claim it with `takeQueuedSend`. */
+  readonly sendReady: boolean;
+  /** Stops recording and sends once the transcript is committed; false when it cannot queue. */
+  readonly queueSend: () => boolean;
+  readonly takeQueuedSend: () => boolean;
 };
 
 /**
@@ -54,12 +62,13 @@ export function useDictation(draft: {
   const isOwner = global.ownerKey === draft.ownerKey;
   const state = isOwner ? global.state : IDLE_STATE;
   const isAvailable = global.isAvailable && (!global.isBusy || isOwner);
+  const pendingSend = global.pendingSend?.ownerKey === draft.ownerKey ? global.pendingSend : null;
 
   return {
     state,
     isAvailable,
-    elapsedSeconds: isOwner ? global.elapsedSeconds : 0,
-    levels: isOwner ? global.levels : [],
+    levels: isOwner ? global.levels : EMPTY_LEVELS,
+    draftHadText: isOwner && global.draftHadText,
     start: () => {
       const captured = draftRef.current;
       if (voiceInputBlocksSubmission(globalVoiceSession.getSnapshot().state)) return;

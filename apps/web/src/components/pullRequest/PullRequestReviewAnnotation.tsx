@@ -26,6 +26,7 @@ import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime
 import { RelativeTime } from "~/components/RelativeTime";
 import { m } from "~/i18n/messages";
 import { cn } from "~/lib/utils";
+import { markdownProseDirection } from "~/textDirection";
 import { SpeechTextField, TextFieldSpeechControls } from "~/speech/useTextFieldSpeech";
 
 import { Button, InlineButton } from "../ui/button";

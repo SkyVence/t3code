@@ -122,6 +122,13 @@
   "d203713c8ff65b1e": "PRs",
   "307416b42698c471": "Issues",
   "9549028c19657d3b": "Workflow",
+  "875130258f1dc96e": [
+    "Could not upload '",
+    [
+      "name"
+    ],
+    "'. Check the connection and retry."
+  ],
   "f080d6e3b4b5fd44": [
     "Remove attachments until there are at most ",
     [
@@ -178,6 +185,7 @@
   "a2a632e48a4cb54c": "This project is not loaded yet.",
   "8ad88d03b55218b9": "No model is available on this environment.",
   "adfbaeb670de7c00": "Drafts are kept in this session, but could not be saved on this device.",
+  "170a65c89426fe11": "Could not start thread",
   "fc1c573f44c6329b": "The thread could not be started.",
   "09c44e6aaef78c23": "The pull request could not be checked out.",
   "370aa14a5261f671": "The PR worktree has local changes and could not update to the PR head. Resolve them before trying again.",
@@ -1182,7 +1190,6 @@
   "4aaff4a18bbcecf1": "Delete",
   "05c448e34ad034e3": "Could not delete pending task",
   "83a3930d77ed6c30": "The task is being sent.",
-  "170a65c89426fe11": "Could not start thread",
   "ee0820e62d23424b": "Sends when its environment reconnects.",
   "0664e8245ff87941": [
     "Sends when ",
@@ -4819,6 +4826,8 @@
   "098016eeb5240d42": "Coalesce key template",
   "5984e018661f9cab": "Coalesce window (seconds, 10–3600)",
   "b98c377bedb0388e": "Coalescing runs the latest payload when the window from the first delivery closes. Empty keys run normally.",
+  "c582e63ceef6b938": "Gate script (optional)",
+  "88ce790ab2ad728f": "Runs before each scheduled run. The agent starts only if it exits 0.",
   "c1f15438a2629bc7": "Enabled",
   "732147fca729ea83": "Create task",
   "bfea440b9c1f4c9d": "Save changes",
@@ -5174,6 +5183,7 @@
     "”."
   ],
   "92d06a062c5b5236": "Add Environment",
+  "caba0d2991f8a230": "Advanced",
   "fe315230bfb476ef": "Transcription models",
   "5dcbe777fa8e5518": "Cloud providers",
   "0fbd3d602ac34d33": "Provider",
@@ -5517,6 +5527,38 @@
       "title"
     ]
   ],
+  "44efb3045fac788d": "Cancel download",
+  "9915f362476c5c3d": [
+    "Ready on ",
+    [
+      "environment"
+    ]
+  ],
+  "44393bcb4395f090": [
+    "Recommended for ",
+    [
+      "language"
+    ],
+    " · ",
+    [
+      "size"
+    ]
+  ],
+  "fe5ad1d5661bd858": "Download",
+  "fafccd7fbcb05edd": [
+    "Download ",
+    [
+      "size"
+    ],
+    " and use it for transcription?"
+  ],
+  "f48e45a740513248": [
+    "Audio is sent through ",
+    [
+      "environment"
+    ],
+    " using its API key."
+  ],
   "4c038f36c3acf7ca": [
     "Method on ",
     [
@@ -5532,6 +5574,9 @@
   "cf7b299d62d7e728": "No longer paired",
   "98bc1a76b6820fb6": "On-device transcription is not available on this device. Choose a connected environment above to transcribe with a local server model or a cloud provider.",
   "c02995cbae1365a0": "Dictation on this device needs iOS 26 or later, a supported device, and a supported language. Choose a connected environment above to transcribe on a server or cloud provider.",
+  "bc80ec6e30170e5f": "On-device transcription",
+  "5d91deb6e6c5cb88": "Ready",
+  "b4239818d2052662": "Not available on this device",
   "52b49895273b823e": "Microphone access",
   "73e8f5b4ef64f915": "Allow microphone access to record and to see your microphones.",
   "1af77ca9175754fc": [
@@ -5542,7 +5587,9 @@
     " in Settings to use voice input."
   ],
   "71ed2e273170fb9a": "Allow microphone access",
-  "8826d571202a4a94": "Preferred order",
+  "e88db7d860006478": "Models, cloud providers, and microphones",
+  "514df1d43762b1f4": "Choose an environment under Transcribe on to manage its models and cloud provider.",
+  "5e35e364facce359": "Microphones",
   "62f9788402a6a6eb": "Voice input uses the first connected microphone in this list. Tap a row to reorder it. A wired or Bluetooth microphone is added by name when detected or used; swipe left on a named microphone to forget it.",
   "4e85a11ace639888": "Detect connected microphones",
   "9eb02ae37e08e478": [
@@ -5586,13 +5633,6 @@
   "6584426816280685": "Environment not connected",
   "70db8b135e278033": "Could not load keys · Retry",
   "6c91097864a2f81e": "Checking API keys…",
-  "f48e45a740513248": [
-    "Audio is sent through ",
-    [
-      "environment"
-    ],
-    " using its API key."
-  ],
   "e4b437458f47d6e7": "Update the environment to use this provider",
   "daac360334c954b6": "Set up this endpoint in T3 Code on web or desktop",
   "dd2d80a21f7be086": [
@@ -5727,15 +5767,6 @@
     ],
     "%"
   ],
-  "fe5ad1d5661bd858": "Download",
-  "fafccd7fbcb05edd": [
-    "Download ",
-    [
-      "size"
-    ],
-    " and use it for transcription?"
-  ],
-  "44efb3045fac788d": "Cancel download",
   "ebaeeffa8f5c215f": "Use this model",
   "1fb72ef67210fc7b": "Enter a name for this account.",
   "a51bc05af73b61af": [
@@ -18694,6 +18725,7 @@
     "s"
   ],
   "a0617ef433010e57": "PR",
+  "c58b93a7d1fc5b54": "Issue",
   "bbb46141e6b2842e": "ID or link",
   "b6696b946a92478c": [
     [
@@ -22185,6 +22217,7 @@
   "a5bbe09b0c89d86c": "Coalescing runs the latest payload when the window from the first delivery closes. Empty keys run normally.",
   "0e2233fb297f7c07": "Intervals must be at least 1 minute. Update this interval before saving.",
   "5910fee0e62286fd": "This task previously ran more than once per minute. Saving requires an interval of at least 1 minute.",
+  "b751a2090c6d9411": "Runs before each scheduled run. The agent starts only if it exits 0.",
   "831c6136a8c83755": "Time uses the environment's time zone, which may differ from your phone's.",
   "377aa4ea24aa0c3b": "Save the task to get its webhook URL.",
   "b10990191d5d5b76": "Signature check configured on desktop/web.",
@@ -22266,6 +22299,8 @@
   ],
   "8555dc2bbbcff497": "Dictation on this device needs Android 12 or later and Google speech services that support your language. Your keyboard’s voice typing is separate.",
   "f643b88554b29310": "Dictation on this device needs iOS 26 or later, a supported device, and a supported language. Your keyboard’s dictation is separate.",
+  "245c4473a9c5c88f": "Models",
+  "19263db00cd9f2e1": "Models, cloud providers, microphones, and read aloud",
   "e24e7413a7f190ff": "Voice input uses the first connected microphone in this list. A wired or Bluetooth microphone is added by name the first time you dictate with it connected; until then it falls under Other. Swipe left on a named microphone to forget it. Android may still use a different microphone if the preferred one can’t be routed.",
   "a8d3f1c412a28aa6": "Voice input uses the first connected microphone in this list. A wired or Bluetooth microphone is added by name the first time you dictate with it connected; until then it falls under Other. Swipe left on a named microphone to forget it.",
   "149b7764c5cbf7b3": [
@@ -22354,6 +22389,12 @@
       "model"
     ],
     " download progress"
+  ],
+  "488fc9e2bd5323f0": [
+    "Download ",
+    [
+      "model"
+    ]
   ],
   "9a31254219130c6a": [
     {
@@ -24422,6 +24463,8 @@
   "a3edb5a4f8bb2dce": "Dismiss voice input error",
   "e530f384a0d19632": "Cancel dictation",
   "f03e8cc5b9869a42": "Finish dictation",
+  "27462e1470f4846e": "Preparing voice input",
+  "af3f008d527296eb": "Stop voice input",
   "7b24d6356be51736": "Start dictation",
   "28e0e9951a3121ab": [
     [
