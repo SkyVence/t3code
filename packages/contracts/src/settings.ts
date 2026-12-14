@@ -1,4 +1,4 @@
-import { ReadAloudPreference, ReadAloudSettings } from "./readAloud.ts";
+import { ReadAloudPreference } from "./readAloud.ts";
 import { EasDeviceHostConfigs, SimlockDeviceHostConfigs, SshDeviceHostConfigs } from "./device.ts";
 import {
   AuthOrchestrationOperateScope,
@@ -156,6 +156,17 @@ export const DEFAULT_SNOOZE_PRESETS: ReadonlyArray<SnoozePresetSetting> = [
   { kind: "at", day: "monday", time: "09:00" },
 ];
 
+export const MIN_GLASS_OPACITY = 40;
+export const MAX_GLASS_OPACITY = 100;
+export const GlassOpacity = Schema.Int.check(
+  Schema.isBetween({
+    minimum: MIN_GLASS_OPACITY,
+    maximum: MAX_GLASS_OPACITY,
+  }),
+);
+export type GlassOpacity = typeof GlassOpacity.Type;
+const DEFAULT_GLASS_OPACITY: GlassOpacity = 80;
+
 export const MIN_APPEARANCE_CONTRAST = 50;
 export const MAX_APPEARANCE_CONTRAST = 200;
 export const AppearanceContrast = Schema.Int.check(
@@ -172,7 +183,8 @@ export const PanelAnimationDurationMs = Schema.Int.check(
   }),
 );
 export type PanelAnimationDurationMs = typeof PanelAnimationDurationMs.Type;
-const DEFAULT_PANEL_ANIMATION_DURATION_MS: PanelAnimationDurationMs = 150;
+const DEFAULT_PANEL_ANIMATION_DURATION_MS: PanelAnimationDurationMs = 0;
+
 export const MIN_INTERFACE_FONT_SIZE = 12;
 export const MAX_INTERFACE_FONT_SIZE = 20;
 export const InterfaceFontSize = Schema.Int.check(
@@ -359,22 +371,6 @@ export const DiffColorScheme = Schema.Literals(["red-green", "blue-orange"]);
 
 export const ChatWidth = Schema.Literals(["comfortable", "wide", "full"]);
 export type ChatWidth = typeof ChatWidth.Type;
-/**
- * How buttons and the composer are painted: the pen's styles. Every style
- * swaps the same design-system surface tokens; "gradient-rim" (the pen's
- * "Now", toned aqua) is the design's own look.
- */
-export const SURFACE_STYLES = [
-  "gradient-rim",
-  "flat",
-  "soft-gradient",
-  "aqua-gloss-full",
-  "aqua-blue",
-  "gradient-rim-everywhere",
-] as const;
-export const SurfaceStyle = Schema.Literals(SURFACE_STYLES);
-export type SurfaceStyle = typeof SurfaceStyle.Type;
-const DEFAULT_SURFACE_STYLE: SurfaceStyle = "gradient-rim";
 
 /** How wide inline HTML previews grow: "chat" keeps them in the chat column. */
 export const HtmlPreviewWidth = Schema.Literals(["chat", "wide", "full"]);
@@ -444,104 +440,7 @@ export const VoiceTranscriptionDestination = Schema.Union([
 ]);
 export type VoiceTranscriptionDestination = typeof VoiceTranscriptionDestination.Type;
 
-/** What a layout pane shows. Each opened thing is a tab in a pane of one of these kinds. */
-export const LayoutPaneKind = Schema.Literals(["chat", "terminal", "diff", "files", "browser"]);
-export type LayoutPaneKind = typeof LayoutPaneKind.Type;
-
-/** A share of the column width or height, in (0, 1]. */
-const LayoutFraction = Schema.Number.check(Schema.isGreaterThan(0), Schema.isLessThanOrEqualTo(1));
-
-/**
- * One pane of the template. `span: "full"` lets the last pane of the first
- * column (a terminal, usually) run under every column instead of only its own.
- */
-export const LayoutTemplatePane = Schema.Struct({
-  kind: LayoutPaneKind,
-  size: LayoutFraction,
-  span: Schema.Literals(["column", "full"]).pipe(
-    Schema.withDecodingDefault(Effect.succeed("column" as const)),
-  ),
-});
-export type LayoutTemplatePane = typeof LayoutTemplatePane.Type;
-
-export const LayoutTemplateColumn = Schema.Struct({
-  size: LayoutFraction,
-  panes: Schema.Array(LayoutTemplatePane).check(Schema.isMinLength(1)),
-});
-export type LayoutTemplateColumn = typeof LayoutTemplateColumn.Type;
-
-/** The panes a chat and its companions open into (Settings › Layout › Your layout). */
-export const LayoutTemplate = Schema.Struct({
-  columns: Schema.Array(LayoutTemplateColumn).check(Schema.isMinLength(1)),
-});
-export type LayoutTemplate = typeof LayoutTemplate.Type;
-
-export const DEFAULT_LAYOUT_TEMPLATE: LayoutTemplate = {
-  columns: [
-    {
-      size: 1,
-      panes: [
-        { kind: "chat", size: 0.64, span: "column" },
-        { kind: "terminal", size: 0.36, span: "column" },
-      ],
-    },
-  ],
-};
-
-/** Where cmd+J opens the terminal. */
-export const LayoutTerminalPlacement = Schema.Literals(["attached-below", "new-tab", "new-column"]);
-export type LayoutTerminalPlacement = typeof LayoutTerminalPlacement.Type;
-/** Where alt+cmd+B opens the side pane (diffs, files, the browser, PRs). */
-export const LayoutSidePanePlacement = Schema.Literals(["beside-chat", "new-tab", "new-column"]);
-export type LayoutSidePanePlacement = typeof LayoutSidePanePlacement.Type;
-/** The tab alt+cmd+B shows first. */
-export const LayoutSidePaneOpensOn = Schema.Literals([
-  "last-used",
-  "diff",
-  "files",
-  "browser",
-  "pull-request",
-]);
-export type LayoutSidePaneOpensOn = typeof LayoutSidePaneOpensOn.Type;
-/** Where cmd+T adds a tab. */
-export const LayoutNewTabPosition = Schema.Literals(["after-current", "end"]);
-export type LayoutNewTabPosition = typeof LayoutNewTabPosition.Type;
-/** What happens when a new pane has no room (pen uQRYP). */
-export const LayoutWhenNoRoom = Schema.Literals([
-  "shrink-then-scroll",
-  "always-shrink",
-  "always-scroll",
-]);
-export type LayoutWhenNoRoom = typeof LayoutWhenNoRoom.Type;
-
-/** Device-local pane defaults and behavior (Settings › Layout). */
-export const LayoutSettings = Schema.Struct({
-  template: LayoutTemplate.pipe(
-    Schema.withDecodingDefault(Effect.succeed(DEFAULT_LAYOUT_TEMPLATE)),
-  ),
-  terminalPlacement: LayoutTerminalPlacement.pipe(
-    Schema.withDecodingDefault(Effect.succeed("attached-below" as const)),
-  ),
-  sidePanePlacement: LayoutSidePanePlacement.pipe(
-    Schema.withDecodingDefault(Effect.succeed("beside-chat" as const)),
-  ),
-  sidePaneOpensOn: LayoutSidePaneOpensOn.pipe(
-    Schema.withDecodingDefault(Effect.succeed("last-used" as const)),
-  ),
-  newTabPosition: LayoutNewTabPosition.pipe(
-    Schema.withDecodingDefault(Effect.succeed("after-current" as const)),
-  ),
-  whenNoRoom: LayoutWhenNoRoom.pipe(
-    Schema.withDecodingDefault(Effect.succeed("shrink-then-scroll" as const)),
-  ),
-});
-export type LayoutSettings = typeof LayoutSettings.Type;
-
-export const DEFAULT_LAYOUT_SETTINGS: LayoutSettings = Schema.decodeSync(LayoutSettings)({});
-
 export const ClientSettingsSchema = Schema.Struct({
-  // Absence survives persistence until the primary environment's legacy layout is migrated.
-  layout: Schema.optionalKey(LayoutSettings),
   notificationMode: NotificationMode.pipe(
     Schema.withDecodingDefault(Effect.succeed("off" as const)),
   ),
@@ -556,22 +455,10 @@ export const ClientSettingsSchema = Schema.Struct({
   usageLimitsShowUsed: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   effortDisplay: EffortDisplay.pipe(Schema.withDecodingDefault(Effect.succeed("label" as const))),
   loadBalancingEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
-  /** macOS desktop: a three-finger swipe moves one column or workspace (needs the system's "Swipe between pages" on three fingers). */
-  layoutThreeFingerSwipe: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
-  /** Labs: panes scroll sideways instead of shrinking, and the layout keeps several workspaces. */
-  scrollingWorkspacesEnabled: Schema.Boolean.pipe(
-    Schema.withDecodingDefault(Effect.succeed(false)),
-  ),
   loadBalancingWeights: LoadBalancingWeights.pipe(Schema.withDecodingDefault(Effect.succeed({}))),
   appearanceContrast: AppearanceContrast.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_APPEARANCE_CONTRAST)),
   ),
-  surfaceStyle: SurfaceStyle.pipe(
-    Schema.catchDecoding(() => Effect.succeedSome(DEFAULT_SURFACE_STYLE)),
-    Schema.withDecodingDefault(Effect.succeed(DEFAULT_SURFACE_STYLE)),
-  ),
-  // An icon id or "default". Open string so an icon a newer version added still decodes.
-  appIcon: Schema.String.pipe(Schema.withDecodingDefault(Effect.succeed("default"))),
   // Zero avoids per-frame layout work from width/height transitions.
   panelAnimationDurationMs: PanelAnimationDurationMs.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_PANEL_ANIMATION_DURATION_MS)),
@@ -633,6 +520,9 @@ export const ClientSettingsSchema = Schema.Struct({
   environmentIdentificationMode: EnvironmentIdentificationMode.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_ENVIRONMENT_IDENTIFICATION_MODE)),
   ),
+  glassOpacity: GlassOpacity.pipe(
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_GLASS_OPACITY)),
+  ),
   fontSizeInterface: InterfaceFontSize.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_INTERFACE_FONT_SIZE)),
   ),
@@ -651,11 +541,17 @@ export const ClientSettingsSchema = Schema.Struct({
   fontFamilyTerminal: FontFamilyPreference.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
 
   fontSmoothing: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  // Older installs also decode to null; onboarding must additionally require an empty workspace.
   onboardingCompletedAt: Schema.NullOr(Schema.String).pipe(
     Schema.withDecodingDefault(Effect.succeed(null)),
   ),
   // Mirrors ServerSettings.githubStarPromptDismissed; synced directly rather than via UnifiedSettings.
   githubStarPromptDismissed: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  labsWarningAccepted: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  persistComposerContextStrip: Schema.Boolean.pipe(
+    Schema.withDecodingDefault(Effect.succeed(false)),
+  ),
+
   favorites: ModelFavorites.pipe(Schema.withDecodingDefault(Effect.succeed([]))),
   providerModelPreferences: ProviderModelPreferences.pipe(
     Schema.withDecodingDefault(Effect.succeed({})),
@@ -686,7 +582,6 @@ export const ClientSettingsSchema = Schema.Struct({
   threadPopoutWindowsEnabled: Schema.Boolean.pipe(
     Schema.withDecodingDefault(Effect.succeed(false)),
   ),
-  turnWorkFoldEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   toolCallVisibility: ToolCallVisibility.pipe(
     Schema.withDecodingDefault(Effect.succeed("showAll" as const)),
   ),
@@ -711,16 +606,7 @@ export const ClientSettingsSchema = Schema.Struct({
   sidebarRowLayout: Schema.Record(Schema.String, Schema.Array(Schema.String)).pipe(
     Schema.withDecodingDefault(Effect.succeed({})),
   ),
-  // Desktop macOS only: hides the traffic lights while the sidebar is collapsed.
-  hideWindowControlsWhenSidebarCollapsed: Schema.Boolean.pipe(
-    Schema.withDecodingDefault(Effect.succeed(false)),
-  ),
   sidebarWorkingShelfEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
-  // Sidebar project keys whose active threads sit in a project folder instead of the inbox.
-  // The boring sidebar folders every project and ignores this list.
-  sidebarFolderProjectKeys: Schema.Array(Schema.String).pipe(
-    Schema.withDecodingDefault(Effect.succeed([])),
-  ),
   sidebarProjectGroupingMode: SidebarProjectGroupingMode.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_SIDEBAR_PROJECT_GROUPING_MODE)),
   ),
@@ -778,6 +664,7 @@ export const ClientSettingsSchema = Schema.Struct({
   mathRenderingEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
 });
 export type ClientSettings = typeof ClientSettingsSchema.Type;
+export type ClientSettingsPatch = Partial<ClientSettings>;
 
 export const DEFAULT_CLIENT_SETTINGS: ClientSettings = Schema.decodeSync(ClientSettingsSchema)({});
 
@@ -1725,6 +1612,10 @@ export const ServerSettings = Schema.Struct({
   ),
   /** Claude and Codex predict the next prompt after completed turns. On unless stored false; see `ServerSettingsFullWire`. Codex follows a change at once; open Claude threads after they restart. */
   promptSuggestionsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  /** Beta: harnesses compact a thread's context beside the turn. Codex threads follow a change at their next turn. */
+  backgroundCompactionEnabled: Schema.Boolean.pipe(
+    Schema.withDecodingDefault(Effect.succeed(false)),
+  ),
   /** Beta: agents reach HTTP MCP servers T3 signed in to through T3, which adds the sign-in. */
   mcpGatewayEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   /** MCP servers whose sign-in notice the user turned off; new threads no longer show it. */
@@ -2135,7 +2026,7 @@ const DEFAULT_ENABLED_DEFAULT_INSTANCES: ReadonlySet<ProviderInstanceId> = new S
   ["codex", "claudeAgent"].map((instanceId) => ProviderInstanceId.make(instanceId)),
 );
 
-export const isUnconfiguredDefaultInstanceEnabled = (instanceId: ProviderInstanceId): boolean =>
+const isUnconfiguredDefaultInstanceEnabled = (instanceId: ProviderInstanceId): boolean =>
   DEFAULT_ENABLED_DEFAULT_INSTANCES.has(instanceId);
 
 const defaultEnabledForDriver = (driver: ProviderDriverKind): boolean =>
@@ -2438,9 +2329,13 @@ export const ServerSettingsPatch = Schema.Struct({
   workflowsEnabled: Schema.optionalKey(Schema.Boolean),
   workflowSkippedRunsKept: Schema.optionalKey(WorkflowSkippedRunsKept),
   promptSuggestionsEnabled: Schema.optionalKey(Schema.Boolean),
+  backgroundCompactionEnabled: Schema.optionalKey(Schema.Boolean),
   mcpGatewayEnabled: Schema.optionalKey(Schema.Boolean),
   dismissedMcpSignIns: Schema.optionalKey(Schema.Array(Schema.String)),
   disabledAgentMcpServers: Schema.optionalKey(Schema.Array(Schema.String)),
+  setAgentMcpServerOff: Schema.optionalKey(
+    Schema.Struct({ name: Schema.String, off: Schema.Boolean }),
+  ),
   backgroundActivity: Schema.optionalKey(
     Schema.Struct({
       schemaVersion: Schema.optionalKey(Schema.Literal(1)),
@@ -2522,6 +2417,10 @@ export const ServerSettingsPatch = Schema.Struct({
    * sent back with `valueRedacted` and no value keeps its stored secret.
    */
   mcpServers: Schema.optionalKey(Schema.Record(McpServerName, Schema.NullOr(McpServerConfig))),
+  /** Remove just this server under the settings write lock, preserving concurrent project edits. */
+  removeProjectMcpServer: Schema.optionalKey(
+    Schema.Struct({ projectId: ProjectId, name: McpServerName }),
+  ),
   disabledSkills: Schema.optionalKey(DisabledSkills),
 });
 export type ServerSettingsPatch = typeof ServerSettingsPatch.Type;
@@ -2545,7 +2444,7 @@ function carriesProjectScripts(patch: ServerSettingsPatch): boolean {
 export function requiredScopesForServerSettingsPatch(
   patch: ServerSettingsPatch,
 ): ReadonlyArray<AuthEnvironmentScope> {
-  let changesProviders = false;
+  let changesProviders = patch.removeProjectMcpServer !== undefined;
   let changesSettings = false;
   let changesAccess = false;
   for (const [key, value] of Object.entries(patch)) {
@@ -2603,119 +2502,3 @@ export function requiredScopesForProjectMutation(
     ]),
   ];
 }
-
-export const ClientSettingsPatch = Schema.Struct({
-  layout: Schema.optionalKey(
-    Schema.Struct({
-      template: Schema.optionalKey(LayoutTemplate),
-      terminalPlacement: Schema.optionalKey(LayoutTerminalPlacement),
-      sidePanePlacement: Schema.optionalKey(LayoutSidePanePlacement),
-      sidePaneOpensOn: Schema.optionalKey(LayoutSidePaneOpensOn),
-      newTabPosition: Schema.optionalKey(LayoutNewTabPosition),
-      whenNoRoom: Schema.optionalKey(LayoutWhenNoRoom),
-    }),
-  ),
-  notificationMode: Schema.optionalKey(NotificationMode),
-  inAppNotificationsEnabled: Schema.optionalKey(Schema.Boolean),
-  diffColorScheme: Schema.optionalKey(DiffColorScheme),
-  chatWidth: Schema.optionalKey(ChatWidth),
-  htmlPreviewWidth: Schema.optionalKey(HtmlPreviewWidth),
-  usageLimitsShowUsed: Schema.optionalKey(Schema.Boolean),
-  effortDisplay: Schema.optionalKey(EffortDisplay),
-  loadBalancingEnabled: Schema.optionalKey(Schema.Boolean),
-  layoutThreeFingerSwipe: Schema.optionalKey(Schema.Boolean),
-  scrollingWorkspacesEnabled: Schema.optionalKey(Schema.Boolean),
-  loadBalancingWeights: Schema.optionalKey(LoadBalancingWeights),
-  appearanceContrast: Schema.optionalKey(AppearanceContrast),
-  surfaceStyle: Schema.optionalKey(SurfaceStyle),
-  appIcon: Schema.optionalKey(Schema.String),
-  panelAnimationDurationMs: Schema.optionalKey(PanelAnimationDurationMs),
-  browserDefaultViewport: Schema.optionalKey(PreviewViewportSetting),
-  browserDefaultZoomFactor: Schema.optionalKey(PreviewZoomFactor),
-  browserDefaultAppearance: Schema.optionalKey(PreviewAppearancePreference),
-  browserRecordingFrameRate: Schema.optionalKey(BrowserRecordingFrameRate),
-  browserRecordingShowKeyPresses: Schema.optionalKey(Schema.Boolean),
-  browserRecordingShowMousePresses: Schema.optionalKey(Schema.Boolean),
-  browserLinkTarget: Schema.optionalKey(BrowserLinkTarget),
-  browserSearchEngine: Schema.optionalKey(BrowserSearchEngine),
-  browserCustomSearchUrl: Schema.optionalKey(BrowserCustomSearchUrl),
-  browserAutoShowFloatingPreview: Schema.optionalKey(Schema.Boolean),
-  browserProfiles: Schema.optionalKey(Schema.Array(BrowserProfile)),
-  browserDefaultProfileId: Schema.optionalKey(BrowserProfileId),
-  confirmQuit: Schema.optionalKey(QuitConfirmationMode),
-  confirmThreadArchive: Schema.optionalKey(Schema.Boolean),
-  confirmTerminalClose: Schema.optionalKey(Schema.Boolean),
-  confirmThreadDelete: Schema.optionalKey(Schema.Boolean),
-  confirmThreadUnpin: Schema.optionalKey(Schema.Boolean),
-  diffFilesCollapsed: Schema.optionalKey(Schema.Boolean),
-  diffIgnoreWhitespace: Schema.optionalKey(Schema.Boolean),
-  diffLayout: Schema.optionalKey(DiffLayout),
-  environmentIdentificationMode: Schema.optionalKey(EnvironmentIdentificationMode),
-  githubStarPromptDismissed: Schema.optionalKey(Schema.Boolean),
-  fontSizeInterface: Schema.optionalKey(InterfaceFontSize),
-  fontSizePrompt: Schema.optionalKey(PromptFontSize),
-  fontSizeCode: Schema.optionalKey(CodeFontSize),
-  fontSizeTerminal: Schema.optionalKey(TerminalFontSize),
-  fontFamilyCode: Schema.optionalKey(FontFamilyPreference),
-  fontFamilyComposer: Schema.optionalKey(FontFamilyPreference),
-  fontFamilySans: Schema.optionalKey(FontFamilyPreference),
-  fontFamilyTerminal: Schema.optionalKey(FontFamilyPreference),
-  fontSmoothing: Schema.optionalKey(Schema.Boolean),
-  onboardingCompletedAt: Schema.optionalKey(Schema.NullOr(Schema.String)),
-  favorites: Schema.optionalKey(ModelFavorites),
-  providerModelPreferences: Schema.optionalKey(ProviderModelPreferences),
-  pullRequestMergeMethodOverrides: Schema.optionalKey(
-    Schema.Record(TrimmedNonEmptyString, PullRequestMergeMethod),
-  ),
-  pullRequestLinksOpenInApp: Schema.optionalKey(Schema.Boolean),
-  composerRichTextEnabled: Schema.optionalKey(Schema.Boolean),
-  sendShortcut: Schema.optionalKey(Schema.Literals(["enter", "mod-enter-multiline", "mod-enter"])),
-  followUpBehavior: Schema.optionalKey(Schema.Literals(["queue", "steer"])),
-  sideThreadOpenTarget: Schema.optionalKey(SideThreadOpenTarget),
-  proactivePanelsEnabled: Schema.optionalKey(Schema.Boolean),
-  showSkillsInSlashMenu: Schema.optionalKey(Schema.Boolean),
-  boringSidebarEnabled: Schema.optionalKey(Schema.Boolean),
-  boringSidebarMultilineRows: Schema.optionalKey(Schema.Boolean),
-  threadPopoutWindowsEnabled: Schema.optionalKey(Schema.Boolean),
-  turnWorkFoldEnabled: Schema.optionalKey(Schema.Boolean),
-  toolCallVisibility: Schema.optionalKey(ToolCallVisibility),
-  screenReaderAnnouncements: Schema.optionalKey(ScreenReaderAnnouncements),
-  screenReaderWindowTitle: Schema.optionalKey(Schema.Boolean),
-  threadDetailsUsageEnabled: Schema.optionalKey(Schema.Boolean),
-  threadDetailsItems: Schema.optionalKey(Schema.Record(Schema.String, Schema.Boolean)),
-  threadDetailsOrder: Schema.optionalKey(Schema.Array(Schema.String)),
-  sidebarRowLayout: Schema.optionalKey(Schema.Record(Schema.String, Schema.Array(Schema.String))),
-  hideWindowControlsWhenSidebarCollapsed: Schema.optionalKey(Schema.Boolean),
-  sidebarWorkingShelfEnabled: Schema.optionalKey(Schema.Boolean),
-  sidebarFolderProjectKeys: Schema.optionalKey(Schema.Array(Schema.String)),
-  sidebarProjectGroupingMode: Schema.optionalKey(SidebarProjectGroupingMode),
-  sidebarProjectGroupingOverrides: Schema.optionalKey(
-    Schema.Record(TrimmedNonEmptyString, SidebarProjectGroupingMode),
-  ),
-  sidebarProjectSortOrder: Schema.optionalKey(SidebarProjectSortOrder),
-  sidebarThreadSortOrder: Schema.optionalKey(SidebarThreadSortOrder),
-  timestampFormat: Schema.optionalKey(TimestampFormat),
-  voiceMicrophone: Schema.optionalKey(Schema.String),
-  voiceMicrophones: Schema.optionalKey(Schema.Array(VoiceMicrophoneEntry)),
-  voiceShortcutMode: Schema.optionalKey(VoiceShortcutMode),
-  readAloud: Schema.optionalKey(ReadAloudSettings),
-  speechLanguage: Schema.optionalKey(SpeechLanguage),
-  speechTranslateToEnglish: Schema.optionalKey(Schema.Boolean),
-  speechCustomWords: Schema.optionalKey(SpeechCustomWords),
-  speechSilenceFiltering: Schema.optionalKey(Schema.Boolean),
-  speechStreaming: Schema.optionalKey(Schema.Boolean),
-  speechRemoveFillerWords: Schema.optionalKey(Schema.Boolean),
-  speechPostProcessingPrompt: Schema.optionalKey(SpeechPostProcessingPromptSettings),
-  speechCorrectionWord: Schema.optionalKey(SpeechCorrectionCue),
-  language: Schema.optionalKey(Schema.String),
-  snapShotEnabled: Schema.optionalKey(Schema.Boolean),
-  snapShotIncludeAccessibility: Schema.optionalKey(Schema.Boolean),
-  snapShotShortcut: Schema.optionalKey(SnapShotShortcut),
-  snapShotPlaySound: Schema.optionalKey(Schema.Boolean),
-  snapShotSound: Schema.optionalKey(SnapShotSound),
-  snapShotFlash: Schema.optionalKey(Schema.Boolean),
-  snapShotAnimations: Schema.optionalKey(Schema.Boolean),
-  wordWrap: Schema.optionalKey(Schema.Boolean),
-  mathRenderingEnabled: Schema.optionalKey(Schema.Boolean),
-});
-export type ClientSettingsPatch = typeof ClientSettingsPatch.Type;

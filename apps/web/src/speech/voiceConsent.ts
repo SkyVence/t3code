@@ -13,6 +13,16 @@ import {
 // Separate keys: a stale window saving ordinary preferences must not restore either grant.
 const AUDIO_KEY = "t3code:voice-audio-grant:v1";
 const CLEANUP_KEY = "t3code:voice-cleanup-grant:v1";
+const RAW_AUDIO_KEY = "t3code:voice-raw-audio:v1";
+const RawAudioChoice = Schema.NullOr(Schema.Boolean);
+
+/** Unset and false both dictate. Only unset still needs the first-use hint. */
+export function useRawAudioChoice() {
+  return useLocalStorage(RAW_AUDIO_KEY, null, RawAudioChoice);
+}
+export function readRawAudioChoice() {
+  return readLocalStorageValue(RAW_AUDIO_KEY, null, RawAudioChoice);
+}
 // "device" is Apple Speech in the macOS desktop app. Audio stays on this device, so it stays out of the shared contract.
 const AudioDestination = Schema.Union([
   VoiceTranscriptionDestination,
@@ -21,11 +31,7 @@ const AudioDestination = Schema.Union([
 export type AudioDestination = typeof AudioDestination.Type;
 const Grant = Schema.Struct({ id: Schema.String, destination: AudioDestination });
 const AudioGrant = Schema.NullOr(Grant);
-let sameGrantCached:
-  | ((left: typeof AudioGrant.Type, right: typeof AudioGrant.Type) => boolean)
-  | undefined;
-const sameGrant = (left: typeof AudioGrant.Type, right: typeof AudioGrant.Type) =>
-  (sameGrantCached ??= Schema.toEquivalence(AudioGrant))(left, right);
+const sameGrant = Schema.toEquivalence(AudioGrant);
 const SavedChoice = Schema.Union([AudioGrant, Schema.Literal("off")]);
 const AudioChoice = Schema.Union([
   SavedChoice,
@@ -36,9 +42,7 @@ const savedKey = (id: string) => `${AUDIO_KEY}:saved:${id}`;
 const pendingGrant = (choice: AudioChoice) =>
   choice && choice !== "off" && "pending" in choice ? choice.pending : null;
 const CleanupGrant = Schema.NullOr(Schema.String);
-let decodeChoiceCached: ((input: string) => AudioChoice) | undefined;
-const decodeChoice = (input: string) =>
-  (decodeChoiceCached ??= Schema.decodeSync(Schema.fromJsonString(AudioChoice)))(input);
+const decodeChoice = Schema.decodeSync(Schema.fromJsonString(AudioChoice));
 const readChoice = () => readLocalStorageValue(AUDIO_KEY, null, AudioChoice);
 
 function readSaveMarker(id: string | undefined) {

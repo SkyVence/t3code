@@ -223,20 +223,26 @@ export interface ProviderUpdateRun {
   >;
 }
 
+export type ProviderUpdateRunOutcome =
+  | { readonly status: "interrupted" }
+  | {
+      readonly status: "updated";
+      readonly driver: ProviderDriverKind;
+      readonly message: string | null;
+    }
+  | { readonly status: "failed"; readonly line: string };
+
 export function getProviderUpdateRunOutcome(
   run: ProviderUpdateRun,
   resolve: MessageResolver = m,
-):
-  | { readonly status: "interrupted" }
-  | { readonly status: "updated"; readonly message: string | null }
-  | { readonly status: "failed"; readonly line: string } {
+): ProviderUpdateRunOutcome {
   if (isAtomCommandInterrupted(run.result)) return { status: "interrupted" };
-  const label = PROVIDER_DISPLAY_NAMES[run.driver] ?? run.driver;
+  const label = `${run.machineLabel} · ${PROVIDER_DISPLAY_NAMES[run.driver] ?? run.driver}`;
   if (run.result._tag === "Failure") {
     const error = squashAtomCommandFailure(run.result);
     return {
       status: "failed",
-      line: `${label}: ${thrownErrorMessage(error, resolve) ?? resolve(msg("Provider update failed."))}\n${run.machineLabel}`,
+      line: `${label}: ${thrownErrorMessage(error, resolve) ?? resolve(msg("Provider update failed."))}`,
     };
   }
   const provider = run.result.value.providers.find(
@@ -247,12 +253,19 @@ export function getProviderUpdateRunOutcome(
   return updateState?.status === "succeeded"
     ? {
         status: "updated",
-        message: restartNotice ? `${label}: ${restartNotice}\n${run.machineLabel}` : null,
+        driver: run.driver,
+        message: restartNotice ? `${label}: ${restartNotice}` : null,
       }
     : {
         status: "failed",
-        line: `${label}: ${updateState?.message ?? resolve(msg("Provider update did not finish."))}\n${run.machineLabel}`,
+        line: `${label}: ${updateState?.message ?? resolve(msg("Provider update did not finish."))}`,
       };
+}
+
+export function countUpdatedProviders(outcomes: ReadonlyArray<ProviderUpdateRunOutcome>) {
+  return new Set(
+    outcomes.flatMap((outcome) => (outcome.status === "updated" ? [outcome.driver] : [])),
+  ).size;
 }
 
 export function getProviderUpdateRunToastView(
@@ -280,22 +293,22 @@ export function getProviderUpdateRunToastView(
     ),
   ];
   if (failureLines.length === 0) {
+    const count = countUpdatedProviders(settled);
     return {
       type: "success",
       title:
-        settled.length === 1
+        count === 1
           ? resolve(msg("Provider updated"))
           : resolve(
               msg`${plural(
-                { count: settled.length },
+                { count },
                 {
-                  one: part`${{ count: settled.length }} providers updated`,
-                  other: part`${{ count: settled.length }} providers updated`,
+                  one: part`${{ count }} providers updated`,
+                  other: part`${{ count }} providers updated`,
                 },
               )}`,
             ),
-      description:
-        successMessages.join("\n") || getProviderUpdatedDescription(settled.length, resolve),
+      description: successMessages.join("\n") || getProviderUpdatedDescription(count, resolve),
     };
   }
   return {

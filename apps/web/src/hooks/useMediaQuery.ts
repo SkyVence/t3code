@@ -1,4 +1,6 @@
-import { useSyncExternalStore } from "react";
+import { use, useSyncExternalStore } from "react";
+
+import { OwnerWindowContext } from "../lib/ownerWindow";
 
 const BREAKPOINTS = {
   "2xl": 1536,
@@ -54,64 +56,25 @@ function getServerSnapshot(): boolean {
   return false;
 }
 
-interface SharedMediaQueryEntry {
-  readonly mql: MediaQueryList;
-  readonly listeners: Set<() => void>;
-  readonly onChange: () => void;
-}
-
-const sharedMediaQueries = new WeakMap<
-  typeof window.matchMedia,
-  Map<string, SharedMediaQueryEntry>
->();
-
-function subscribeMediaQuery(mediaQuery: string, callback: () => void): () => void {
-  if (typeof window === "undefined") return () => {};
-  const matchMedia = window.matchMedia;
-  let byQuery = sharedMediaQueries.get(matchMedia);
-  if (!byQuery) {
-    byQuery = new Map();
-    sharedMediaQueries.set(matchMedia, byQuery);
-  }
-  let entry = byQuery.get(mediaQuery);
-  if (!entry) {
-    const mql = matchMedia.call(window, mediaQuery);
-    const listeners = new Set<() => void>();
-    const onChange = () => {
-      for (const listener of Array.from(listeners)) listener();
-    };
-    mql.addEventListener("change", onChange);
-    entry = { mql, listeners, onChange };
-    byQuery.set(mediaQuery, entry);
-  }
-  entry.listeners.add(callback);
-  return () => {
-    entry.listeners.delete(callback);
-    if (entry.listeners.size === 0) {
-      entry.mql.removeEventListener("change", entry.onChange);
-      if (byQuery.get(mediaQuery) === entry) byQuery.delete(mediaQuery);
-    }
-  };
-}
-
-function getMediaQuerySnapshot(mediaQuery: string): boolean {
-  if (typeof window === "undefined") return false;
-  const matchMedia = window.matchMedia;
-  const existing = sharedMediaQueries.get(matchMedia)?.get(mediaQuery);
-  if (existing) return existing.mql.matches;
-  return matchMedia.call(window, mediaQuery).matches;
-}
-
 export type MediaQueryInput = {
   min?: Breakpoint | number;
   max?: Breakpoint | number;
   pointer?: "coarse" | "fine";
 };
 
+/** Matches against the window that shows the caller, so a thread pop-out follows its own size. */
 export function useMediaQuery(query: BreakpointQuery | MediaQueryInput | (string & {})): boolean {
   const mediaQuery = parseQuery(query);
-  const subscribe = (callback: () => void) => subscribeMediaQuery(mediaQuery, callback);
-  const getSnapshot = () => getMediaQuerySnapshot(mediaQuery);
+  const view = use(OwnerWindowContext) ?? (typeof window === "undefined" ? null : window);
+
+  const subscribe = (callback: () => void) => {
+    if (view === null) return () => {};
+    const mql = view.matchMedia(mediaQuery);
+    mql.addEventListener("change", callback);
+    return () => mql.removeEventListener("change", callback);
+  };
+
+  const getSnapshot = () => view?.matchMedia(mediaQuery).matches ?? false;
 
   return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 }

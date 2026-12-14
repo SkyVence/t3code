@@ -10,8 +10,12 @@ import {
 import { DraftId } from "~/composerDraftStore";
 import { AsyncResult } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
+import { page, userEvent } from "vite-plus/test/browser";
+
+import "~/index.css";
 
 const state = vi.hoisted(() => ({
+  title: "Test PR",
   issuesSupported: false,
   isDraft: false,
   headSha: "shown-head",
@@ -54,7 +58,7 @@ const queryData = () => ({
   workspaceRoot: "/workspace",
   url: "https://github.com/owner/repo/pull/1",
   number: 1,
-  title: "Test PR",
+  title: state.title,
   state: "open",
   isDraft: state.isDraft,
   headSha: state.headSha,
@@ -229,6 +233,7 @@ async function setup() {
   state.updateToast.mockReset();
 
   state.issuesSupported = false;
+  state.title = "Test PR";
   state.headSha = "shown-head";
   state.isDraft = false;
   state.status = "success";
@@ -310,37 +315,33 @@ it.each([
   );
 });
 
-it("folds linked pull requests per thread and folds them from the row that opened them", async () => {
+it("lays a right-to-left title out right to left in the row's card, so a long one keeps its opening words", async () => {
   await using screen = await setup();
-  state.projects = [repositoryProject];
-  state.pullRequests = [1, 2].map((number) => ({
-    host: "github.com",
-    repository: "owner/repo",
-    number,
-    url: `https://github.com/owner/repo/pull/${number}`,
-    source: "manual",
-    linkedAt: `2026-10-3${number}T00:00:00.000Z`,
-    snapshot: null,
-    stack: null,
-  }));
-  const otherThread = { ...threadRef, threadId: ThreadId.make("other-thread") };
-  const show = (ref: ScopedThreadRef) =>
-    act(async () => {
-      await screen.rerender(
-        <ThreadDetailsThreadPrRows threadRef={ref} project={repositoryProject as never} />,
-      );
-    });
-  await show(threadRef);
-  await screen.getByRole("button", { name: "Show 1 more" }).click();
-  const less = screen.getByRole("button", { name: "Show less" });
-  await expect.element(less).toBeVisible();
-  const list = screen.container.querySelector("[data-thread-details-pr-list]")!;
-  expect(less.element().compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
-    Node.DOCUMENT_POSITION_FOLLOWING,
-  );
-
-  await show(otherThread);
-  await expect.element(screen.getByRole("button", { name: "Show 1 more" })).toBeVisible();
-  await show(threadRef);
-  await expect.element(screen.getByRole("button", { name: "Show less" })).toBeVisible();
+  const title =
+    "إصلاح عرض الفواتير في لوحة التحكم عند تغيير العملة وإعادة حساب الضرائب لكل الفواتير المفتوحة في الحساب";
+  state.title = title;
+  await act(async () => {
+    await screen.rerender(
+      <ThreadDetailsPrRow
+        environmentId={EnvironmentId.make("environment")}
+        pr={null}
+        number={1}
+        status={null}
+        project={repositoryProject}
+        label="#1"
+        onOpen={vi.fn()}
+      />,
+    );
+  });
+  await userEvent.hover(screen.getByText(title));
+  const label = page.getByText(title, { exact: true }).nth(1);
+  await expect.element(label).toBeVisible();
+  const element = label.element() as HTMLElement;
+  const range = document.createRange();
+  range.setStart(element.firstChild!, 0);
+  range.setEnd(element.firstChild!, "إصلاح".length);
+  const word = range.getBoundingClientRect();
+  const box = element.getBoundingClientRect();
+  expect(word.left).toBeGreaterThanOrEqual(box.left - 0.5);
+  expect(word.right).toBeLessThanOrEqual(box.right + 0.5);
 });

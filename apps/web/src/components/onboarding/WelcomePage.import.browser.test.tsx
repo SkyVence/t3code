@@ -173,7 +173,8 @@ vi.mock(import("../../state/terminalSessions"), async (original) => {
       useAtomValue(state.runningTerminalIds as Atom.Atom<ReadonlyArray<string>>)) as never,
   };
 });
-vi.mock(import("../ThreadTerminalDrawer"), () => ({
+vi.mock(import("../ThreadTerminalDrawer"), async (original) => ({
+  ...(await original()),
   TerminalViewport: () => <div />,
 }));
 vi.mock(import("../../state/use-atom-command"), async (original) => ({
@@ -421,6 +422,31 @@ it("completes accepted imports when permission is revoked after the final server
   expect(state.importThreads).toHaveBeenCalledOnce();
   expect(state.completeOnboarding).toHaveBeenCalledOnce();
   expect(state.onDone).toHaveBeenCalledOnce();
+});
+
+it("leaves the Settings import with Back or Escape without importing or finishing setup", async () => {
+  using _now = setup();
+  const onCancel = vi.fn();
+  await using _screen = await render(
+    <RegistryContext.Provider value={appAtomRegistry}>
+      <WelcomePage
+        environmentId={primaryId}
+        onDone={state.onDone}
+        onCancel={onCancel}
+        reviewProjects
+      />
+    </RegistryContext.Provider>,
+  );
+  await vi.waitFor(() => button("Import 2 projects and start"));
+
+  await click("Back");
+  await act(async () => {
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  });
+  expect(onCancel).toHaveBeenCalledTimes(2);
+  expect(state.createProject).not.toHaveBeenCalled();
+  expect(state.completeOnboarding).not.toHaveBeenCalled();
+  expect(state.onDone).not.toHaveBeenCalled();
 });
 
 it("waits for a ready agent to start, and Start without an agent still finishes setup", async () => {

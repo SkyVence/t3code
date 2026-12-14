@@ -16,7 +16,6 @@ import {
 } from "../ChatView.logic";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { useDeadlinePassed, useNowAfter } from "../../hooks/useDeadline";
-import { useLayoutPaneFocusedRef } from "../../layout/layoutPaneContext";
 import type { usePendingThreadRequests } from "./usePendingThreadRequests";
 import {
   AuthOrchestrationOperateScope,
@@ -59,6 +58,10 @@ import { stackedThreadToast, toastManager } from "../ui/toast";
 import { titleRegenerationToast } from "../threadTitleRegenerationToast";
 import { newMessageId } from "~/lib/utils";
 import { buildThreadRouteParams } from "../../threadRoutes";
+import { getClientSettings } from "../../hooks/useSettings";
+import { eventDocument, useOwnerWindow } from "../../lib/ownerWindow";
+import { popOutThread, useReturnToMainWindow } from "../../threadPopoutActions";
+import { threadPopoutsSupported } from "../../threadPopoutStore";
 import { composerDraftHasUserContent, useComposerDraftStore } from "../../composerDraftStore";
 import { useEnvironmentScope, useEnvironmentScopeDenied } from "~/state/session";
 import { threadEnvironment } from "../../state/threads";
@@ -88,7 +91,6 @@ import { Atom } from "effect/reactivity";
 import { environmentThreadDetails } from "../../state/threads";
 import { type SideThreadOpenIntent, sideThreadKindOf } from "@t3tools/client-runtime/side-thread";
 import { openSideThread, resolveThreadOpenRoute } from "../../lib/sideChatPane";
-import { runInNewLayoutTab } from "../../layout/layoutStore";
 import type { useLocalDispatchState } from "./useLocalDispatchState";
 const RELATED_THREAD_SHELL_WAIT_MS = 1_000;
 
@@ -160,7 +162,6 @@ interface ThreadLifecycleInput {
  * banners, opening related threads, and standalone slash commands.
  */
 export function useThreadLifecycle(input: ThreadLifecycleInput) {
-  const paneFocusedRef = useLayoutPaneFocusedRef();
   const {
     environmentId,
     routeThreadKey,
@@ -202,8 +203,10 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
   const gt = useGT();
   const messages = useMessages();
   const navigate = useNavigate();
+  const view = useOwnerWindow();
   const router = useRouter();
   const { settleThread, pinThread, confirmAndUnpinThread } = useThreadActions();
+  const returnToMainWindow = useReturnToMainWindow();
   const canWriteSourceControl = useEnvironmentScope(environmentId, AuthSourceControlWriteScope);
   const canTriageThread = !useEnvironmentScopeDenied(environmentId, AuthOrchestrationOperateScope);
   const switchGitRef = useAtomCommand(vcsEnvironment.switchRef, { reportFailure: false });
@@ -431,9 +434,7 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
     finishRestore();
     if (currentRouteThreadKeyRef.current === routeThreadKey) {
       window.requestAnimationFrame(() => {
-        if (paneFocusedRef.current && currentRouteThreadKeyRef.current === routeThreadKey) {
-          composerRef.current?.focusAtEnd();
-        }
+        if (currentRouteThreadKeyRef.current === routeThreadKey) composerRef.current?.focusAtEnd();
       });
     }
   };
@@ -539,31 +540,18 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
       });
       return;
     }
-    const routeRef = resolveThreadOpenRoute(threadRef, shell);
+    const routeRef = resolveThreadOpenRoute(threadRef, shell, view !== window);
     if (scopedThreadKey(routeRef) === routeThreadKey) return;
-    const open = () =>
-      navigate({
-        to: "/$environmentId/$threadId",
-        params: buildThreadRouteParams(routeRef),
-      });
-    // This thread's own child opens as a ghost tab beside it, as from the Lineage card.
-    const isChild =
-      activeThreadRef !== null &&
-      routeRef === threadRef &&
-      threadEnvironmentId === activeThreadRef.environmentId &&
-      shell?.lineage.parentThreadId === activeThreadRef.threadId;
-    void (isChild ? runInNewLayoutTab(open, { ghostOf: activeThreadRef }) : open());
+    void navigate({
+      to: "/$environmentId/$threadId",
+      params: buildThreadRouteParams(routeRef),
+    });
   };
   const onOpenRelatedThreadStable = useStableCallback(onOpenRelatedThread);
   const childThreadInputs = useChildThreadInputs(activeThreadRef);
-  // Child approvals live in the parent timeline on their subagent row; only child questions
-  // still need a composer notice.
-  const childQuestionInputs = childThreadInputs
-    .filter((child) => !child.hasPendingApprovals || child.hasPendingUserInput)
-    .map((child) => (child.hasPendingApprovals ? { ...child, hasPendingApprovals: false } : child));
   const childInputNow = childInputNowItem(
     {
-      childThreadInputs: childQuestionInputs,
+      childThreadInputs,
       parentAwaitingUser: Boolean(
         activePendingApproval || activePendingUserInput || activeThreadShell?.hasPendingUserInput,
       ),
@@ -681,8 +669,7 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
         messages,
       )
     : null;
-  // Derive the formatter clock from the minute subscription so render stays pure.
-  const statusNowMs = Date.parse(`${nowMinute}:00.000Z`);
+  // The relative times read the clock; nowMinute re-renders them on the minute.
   const snoozedUntil = activeThreadShell?.snoozedUntil ?? null;
   const settledAt = activeThreadShell?.settledAt ?? null;
   // Same rounding as the sidebar's snoozed shelf, so both read the same hour.
@@ -713,7 +700,7 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
       icon={<CheckCircle2Icon />}
       label={
         settledAt
-          ? gt`Settled ${{ time: formatRelativeTimeLabel(settledAt, statusNowMs, messages) }}`
+          ? gt`Settled ${{ time: formatRelativeTimeLabel(settledAt, undefined, messages) }}`
           : gt({ context: "thread status" })`Settled`
       }
       clockMinute={nowMinute}
@@ -743,7 +730,8 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
     };
   const shortcuts = {
     "thread.settle": ({ event }) => {
-      if (document.querySelector(TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR) !== null) return false;
+      if (eventDocument(event).querySelector(TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR) !== null)
+        return false;
       if (!threadTriagePermitted(environmentId)) return false;
       // A held key would toggle back on every repeat; act on the first press only.
       if (event.repeat || !activeThreadShell || !activeThreadRef || !serverConfigLoaded) return;
@@ -757,7 +745,8 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
       );
     },
     "thread.pin": ({ event }) => {
-      if (document.querySelector(TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR) !== null) return false;
+      if (eventDocument(event).querySelector(TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR) !== null)
+        return false;
       // An open project list pins its highlighted project with this key instead.
       if (
         event.target instanceof Element &&
@@ -775,8 +764,21 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
         ),
       );
     },
+    // In the main window it opens the thread's own window; in that window it is the way back.
+    "thread.popout": ({ event }) => {
+      if (eventDocument(event).querySelector(TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR) !== null)
+        return false;
+      // An unsent draft has no thread to move.
+      if (!threadPopoutsSupported || !activeThreadShell || !activeThreadRef) return false;
+      if (returnToMainWindow === null && !getClientSettings().threadPopoutWindowsEnabled)
+        return false;
+      if (event.repeat) return;
+      if (returnToMainWindow) returnToMainWindow();
+      else popOutThread(activeThreadRef);
+    },
     "thread.regenerateTitle": ({ event }) => {
-      if (document.querySelector(TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR) !== null) return false;
+      if (eventDocument(event).querySelector(TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR) !== null)
+        return false;
       if (!readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)) return false;
       if (event.repeat || !activeThreadShell || !activeThreadRef || !serverConfigLoaded) return;
       if (activeThreadShell.titleRegeneration != null) return;

@@ -62,13 +62,13 @@ export function workToneIcon(tone: TimelineWorkEntry["tone"]): {
   if (tone === "error") {
     return {
       iconName: "circle-alert",
-      className: "text-foreground",
+      className: "text-foreground/92",
     };
   }
   if (tone === "thinking") {
     return {
       iconName: "brain",
-      className: "text-muted-foreground",
+      className: "text-icon-muted",
     };
   }
   if (tone === "info") {
@@ -79,11 +79,11 @@ export function workToneIcon(tone: TimelineWorkEntry["tone"]): {
   }
   return {
     iconName: "zap",
-    className: "text-foreground",
+    className: "text-foreground/92",
   };
 }
 
-function workEntryRawCommand(
+export function workEntryRawCommand(
   workEntry: Pick<TimelineWorkEntry, "command" | "rawCommand">,
 ): string | null {
   const rawCommand = workEntry.rawCommand?.trim();
@@ -97,6 +97,7 @@ export function buildToolCallExpandedBody(
   workEntry: TimelineWorkEntry,
   workspaceRoot: string | undefined,
   visibleLabel: string,
+  viewedImagePath: string | null,
   resolve: MessageResolver = m,
 ): string | null {
   const blocks: string[] = [];
@@ -131,10 +132,22 @@ ${{ input: JSON.stringify(input, null, 2) }}`),
     addBlock(raw ?? command);
   }
   const detail = workEntry.detail?.trim();
-  addBlock(detail);
+  if (detail !== viewedImagePath?.trim()) {
+    addBlock(detail);
+  }
+  const viewedImagePaths = new Set(
+    viewedImagePath
+      ? [viewedImagePath.trim(), formatWorkspaceRelativePath(viewedImagePath, workspaceRoot)]
+      : [],
+  );
   const changedFiles = (workEntry.changedFiles ?? []).flatMap((filePath) => {
     const formattedPath = formatWorkspaceRelativePath(filePath, workspaceRoot);
-    return filePath.trim() === detail || formattedPath === detail ? [] : [formattedPath];
+    return viewedImagePaths.has(filePath) ||
+      viewedImagePaths.has(formattedPath) ||
+      filePath.trim() === detail ||
+      formattedPath === detail
+      ? []
+      : [formattedPath];
   });
   if (changedFiles.length > 0) {
     addBlock([...new Set(changedFiles)].join("\n"));
@@ -211,12 +224,18 @@ export function sliceThoughtPreviewSource(text: string): string {
 
 const thoughtPreviews = new Map<string, MarkdownExtensions>();
 
-/** Compact reasoning keeps formulas while flattening other Markdown into label text. */
-export function thoughtPreviewMarkdown(fallback: string): MarkdownExtensions {
-  let extensions = thoughtPreviews.get(fallback);
+/**
+ * Compact reasoning keeps formulas while flattening other Markdown into label text.
+ * Already-flattened text passes "text", so a `<Button>` from its code spans still shows.
+ */
+export function thoughtPreviewMarkdown(fallback: string, html?: "text"): MarkdownExtensions {
+  const key = `${html ?? ""}:${fallback}`;
+  let extensions = thoughtPreviews.get(key);
   if (!extensions) {
-    extensions = { preview: { fallback, maxLength: THOUGHT_PREVIEW_MAX_LENGTH } };
-    thoughtPreviews.set(fallback, extensions);
+    extensions = {
+      preview: { fallback, maxLength: THOUGHT_PREVIEW_MAX_LENGTH, ...(html && { html }) },
+    };
+    thoughtPreviews.set(key, extensions);
   }
   return extensions;
 }

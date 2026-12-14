@@ -126,10 +126,16 @@ export function FontFamilyPicker({
 
   const families = enumeration.status === "granted" ? enumeration.families : [];
 
+  const defaultLabel = gt({ context: "marks the default font" })`default`;
   const items = (() => {
     const trimmedQuery = query.trim().toLowerCase();
     const result: string[] = [];
-    if (trimmedQuery.length === 0) result.push(DEFAULT_FONT_VALUE);
+    if (
+      defaultFamily.toLowerCase().includes(trimmedQuery) ||
+      defaultLabel.toLowerCase().includes(trimmedQuery)
+    ) {
+      result.push(DEFAULT_FONT_VALUE);
+    }
     result.push(
       ...families.filter(
         (family) => trimmedQuery.length === 0 || family.toLowerCase().includes(trimmedQuery),
@@ -166,9 +172,7 @@ export function FontFamilyPicker({
           </span>
           <span className="flex shrink-0 items-center gap-1.5">
             {isDefault ? (
-              <span className="text-3xs text-muted-foreground/60">
-                {gt({ context: "marks the default font" })`default`}
-              </span>
+              <span className="text-3xs text-muted-foreground/60">{defaultLabel}</span>
             ) : null}
             {item === selectedValue ? (
               <CheckIcon className="size-3.5 text-muted-foreground" />
@@ -198,10 +202,7 @@ export function FontFamilyPicker({
         void listRef.current?.scrollIndexIntoView?.({ index: eventDetails.index, animated: false });
       }}
     >
-      <ComboboxTrigger
-        aria-label={ariaLabel}
-        render={<SelectButton variant="well" size="compact" />}
-      >
+      <ComboboxTrigger aria-label={ariaLabel} render={<SelectButton size="sm" />}>
         {selectedFamily.length === 0 ? defaultFamily : selectedFamily}
       </ComboboxTrigger>
       <ComboboxPopup align="end" className="flex w-72 flex-col">

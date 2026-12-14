@@ -36,13 +36,13 @@ export function useCommandPaletteSettingsItems(
       ...(item.searchTerms ?? []),
     ].flatMap((term) => [messages(term), mFallback(term)]),
     title: messages(item.title),
+    // The group is already headed "Settings"; the row names only its section.
     description: messages(SETTINGS_SECTION_LABELS[item.to]),
     ...(item.secondary ? { secondary: true } : {}),
     icon: <SettingsIcon className={ITEM_ICON_CLASS} />,
     run: async () => {
       await navigate({
         to: item.to,
-        search: { pane: undefined },
         hash: item.targetId ?? item.id,
         replace: pathname === item.to,
         hashScrollIntoView: false,

@@ -1,4 +1,4 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- FileSystem.copyFile cannot request an exclusive copy.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- FileSystem.copyFile cannot request an exclusive copy.
 import * as NodeFSP from "node:fs/promises";
 import * as NodeZlib from "node:zlib";
 import {
@@ -8,7 +8,6 @@ import {
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
 } from "@t3tools/contracts";
 import type {
-  DesktopForwardedShortcut,
   DesktopPreviewAnnotationTheme,
   DesktopPreviewAnnotationVoiceConfig,
   DesktopPreviewAnnotationVoiceState,
@@ -72,7 +71,6 @@ import * as DesktopRendererHistory from "../telemetry/DesktopRendererHistory.ts"
 import {
   MENU_ACTION_CHANNEL,
   PREVIEW_ANNOTATION_VOICE_EVENT_CHANNEL,
-  PREVIEW_FORWARDED_KEY_CHORD_CHANNEL,
   PREVIEW_PICTURE_IN_PICTURE_FRAME_CHANNEL,
 } from "../ipc/channels.ts";
 import * as DesktopBrowserHost from "./DesktopBrowserHost.ts";
@@ -530,28 +528,6 @@ export const previewWindowOpenAction = (details: {
     : "navigate";
 };
 
-const isForwardedShortcut = (
-  input: Electron.Input,
-  shortcuts: ReadonlyArray<DesktopForwardedShortcut>,
-  platform: NodeJS.Platform,
-): boolean => {
-  if (input.type !== "keyDown" || shortcuts.length === 0) return false;
-  return shortcuts.some((shortcut) =>
-    matchesKeybindingShortcut(
-      {
-        key: input.key,
-        code: input.code,
-        metaKey: input.meta,
-        ctrlKey: input.control,
-        altKey: input.alt,
-        shiftKey: input.shift,
-      },
-      { ...shortcut, modKey: false },
-      platform === "darwin" ? "MacIntel" : platform,
-    ),
-  );
-};
-
 const isPreviewRefreshShortcut = (input: Electron.Input, platform: NodeJS.Platform): boolean =>
   input.type === "keyDown" &&
   input.key.toLowerCase() === "r" &&
@@ -669,9 +645,6 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
     new Set(),
   );
   const pickSessionsRef = yield* Ref.make<ReadonlyMap<string, PickSession>>(new Map());
-  // Read synchronously in before-input-event, which must decide on the spot
-  // whether the page sees a key, so a plain variable rather than a Ref.
-  let forwardedKeyChords: ReadonlyArray<DesktopForwardedShortcut> = [];
   const controlSessionsRef = yield* SynchronizedRef.make<
     ReadonlyMap<number, BrowserControlSession>
   >(new Map());
@@ -1199,13 +1172,12 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
             scope,
             onMessage,
           };
-          // Electron emits `detach` when Chromium closes the debugger session on its
-          // own. The cached session would then fail every command until the webview
-          // is replaced.
+          // Electron emits `detach` ("target closed") when Chromium closes the debugger target,
+          // before `destroyed` flips `wc.isDestroyed()`. Drop the dead session without reattaching.
           let dropped = false;
           const onDetach = () => {
             dropped = true;
-            runFork(recoverDetachedControlSession(wc, control));
+            runFork(dropDetachedControlSession(wc.id, control));
           };
           // The listener comes off before detach() so a detach this manager requested
           // never looks like a dropped one. A dropped session has nothing left to
@@ -1737,27 +1709,6 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
           }
           host.send(MENU_ACTION_CHANNEL, forwarded.command);
         }
-        return;
-      }
-      // App chords (the layout map) go to the app window, not the page.
-      if (isForwardedShortcut(input, forwardedKeyChords, hostPlatform)) {
-        event.preventDefault();
-        const forwardedKey = {
-          key: input.key,
-          code: input.code,
-          metaKey: input.meta,
-          ctrlKey: input.control,
-          altKey: input.alt,
-          shiftKey: input.shift,
-        };
-        runFork(
-          Ref.get(mainWindowRef).pipe(
-            Effect.map((window) => {
-              if (Option.isNone(window) || window.value.isDestroyed()) return;
-              window.value.webContents.send(PREVIEW_FORWARDED_KEY_CHORD_CHANNEL, forwardedKey);
-            }),
-          ),
-        );
         return;
       }
       if (isPreviewRefreshShortcut(input, hostPlatform)) {
@@ -2778,28 +2729,24 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
     (effect, _tabId, _wc) => effect.pipe(Effect.ignore),
   );
 
-  // Only the session that saw the detach is replaced: by the time the event is
+  // Only the session that saw the detach is removed: by the time the event is
   // handled the guest may already hold a newer one, which must stay.
-  const recoverDetachedControlSession = Effect.fn("PreviewManager.recoverDetachedControlSession")(
-    function* (wc: Electron.WebContents, detached: BrowserControlSession) {
+  const dropDetachedControlSession = Effect.fn("PreviewManager.dropDetachedControlSession")(
+    function* (webContentsId: number, detached: BrowserControlSession) {
       const removed = yield* SynchronizedRef.modify(controlSessionsRef, (sessions) =>
-        sessions.get(wc.id) === detached
+        sessions.get(webContentsId) === detached
           ? ([
               true,
               replaceMap(sessions, (copy) => {
-                copy.delete(wc.id);
+                copy.delete(webContentsId);
               }),
             ] as const)
           : ([false, sessions] as const),
       );
       if (!removed) return;
       yield* releaseControlSession(detached);
-      if (wc.isDestroyed()) return;
-      const tabId = yield* tabIdForWebContents(wc.id);
-      if (tabId === null) return;
-      yield* restoreControlSession(tabId, wc);
     },
-    (recover) => Effect.ignore(recover),
+    (drop) => Effect.ignore(drop),
   );
 
   const setColorScheme = Effect.fn("PreviewManager.setColorScheme")(function* (
@@ -4006,10 +3953,6 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
     setShown,
     setCaptureDrawn,
     setColorScheme,
-    setForwardedKeyChords: (shortcuts: ReadonlyArray<DesktopForwardedShortcut>) =>
-      Effect.sync(() => {
-        forwardedKeyChords = shortcuts;
-      }),
     setMainWindow,
     setForwardedShortcuts: (shortcuts: ReadonlyArray<PreviewForwardedShortcut>) =>
       Effect.sync(() => {
@@ -4265,10 +4208,6 @@ export class PreviewManager extends Context.Service<
       tabId: string,
       enabled: boolean,
     ) => Effect.Effect<void, PreviewManagerError>;
-    /** Chords a focused preview webview hands back to the app window. */
-    readonly setForwardedKeyChords: (
-      shortcuts: ReadonlyArray<DesktopForwardedShortcut>,
-    ) => Effect.Effect<void>;
     readonly pickElement: (
       tabId: string,
       voice?: DesktopPreviewAnnotationVoiceConfig,
@@ -4444,7 +4383,6 @@ export const make = Effect.gen(function* PreviewManagerMake() {
       },
     ),
     setAnnotationTheme: operations.setAnnotationTheme,
-    setForwardedKeyChords: operations.setForwardedKeyChords,
     setAnnotationSendEnabled: operations.setAnnotationSendEnabled,
     pickElement: operations.pickElement,
     updateAnnotationVoice: operations.updateAnnotationVoice,

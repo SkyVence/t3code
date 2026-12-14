@@ -2,7 +2,7 @@ import { useState } from "react";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { act, render } from "../../../test/render";
-import { Sheet, SheetPopup } from "~/components/ui/sheet";
+import { RightPanelSheet } from "../RightPanelSheet";
 import { DiffCommentAnnotation } from "./DiffCommentAnnotation";
 
 it.each(["textbox", "button"] as const)(
@@ -24,16 +24,9 @@ it.each(["textbox", "button"] as const)(
       );
     }
     await using _screen = await render(
-      <Sheet
-        open
-        onOpenChange={(open) => {
-          if (!open) onCloseSheet();
-        }}
-      >
-        <SheetPopup transitionDurationMs={0} side="right" showCloseButton={false} keepMounted>
-          <Draft />
-        </SheetPopup>
-      </Sheet>,
+      <RightPanelSheet animationDurationMs={0} open onClose={onCloseSheet}>
+        <Draft />
+      </RightPanelSheet>,
     );
     const draft = page.getByRole("textbox", { name: "Comment on lines 3" });
     await act(() => (draft.element() as HTMLElement).focus());
@@ -50,3 +43,35 @@ it.each(["textbox", "button"] as const)(
     expect(onCloseSheet).toHaveBeenCalledOnce();
   },
 );
+
+const RTL_COMMENT_WITH_CODE = "استخدم `const user = await fetchUser(id)` هنا";
+
+it("lays a right-to-left diff comment draft with inline code out right to left", async () => {
+  await using _screen = await render(
+    <DiffCommentAnnotation
+      kind="draft"
+      rangeLabel="3"
+      text={RTL_COMMENT_WITH_CODE}
+      focusOnMount={false}
+      onTextChange={() => {}}
+      onCancel={() => {}}
+      onComment={() => {}}
+    />,
+  );
+  await expect
+    .element(page.getByRole("textbox", { name: "Comment on lines 3" }))
+    .toHaveAttribute("dir", "rtl");
+});
+
+it("lays a right-to-left diff comment with inline code out right to left", async () => {
+  await using _screen = await render(
+    <DiffCommentAnnotation
+      kind="comment"
+      rangeLabel="3"
+      text={RTL_COMMENT_WITH_CODE}
+      onCancel={() => {}}
+      onComment={() => {}}
+    />,
+  );
+  await expect.element(page.getByText(RTL_COMMENT_WITH_CODE)).toHaveAttribute("dir", "rtl");
+});

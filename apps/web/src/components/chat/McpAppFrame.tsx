@@ -35,6 +35,7 @@ import { Button } from "~/components/ui/button";
 import { isElectron } from "~/env";
 import { m } from "~/i18n/messages";
 import { cn, randomUUID } from "~/lib/utils";
+import { useOwnerWindow } from "~/lib/ownerWindow";
 import { resolveThreadOpenRoute } from "~/lib/sideChatPane";
 import { readThreadShell } from "~/state/entities";
 import { useEnvironmentQuery } from "~/state/query";
@@ -178,9 +179,11 @@ export function McpAppFrame(props: {
   });
 
   const navigate = useNavigate();
+  const view = useOwnerWindow();
   // Read live values without rebuilding the host and losing the app session.
   const readLive = useStableCallback(() => ({
     navigate,
+    fromPopout: view !== window,
     theme,
     width,
     props,
@@ -331,9 +334,12 @@ export function McpAppFrame(props: {
         if (link !== null && (link.environmentId ?? environmentId) === environmentId) {
           const candidates = threadLinkCandidates(link, environmentId);
           const ref = candidates.find((ref) => readThreadShell(ref) !== null) ?? candidates[0]!;
-          void readLive().navigate({
+          const { navigate, fromPopout } = readLive();
+          void navigate({
             to: "/$environmentId/$threadId",
-            params: buildThreadRouteParams(resolveThreadOpenRoute(ref, readThreadShell(ref))),
+            params: buildThreadRouteParams(
+              resolveThreadOpenRoute(ref, readThreadShell(ref), fromPopout),
+            ),
           });
           return;
         }
@@ -450,7 +456,7 @@ export function McpAppFrame(props: {
 
   if (closed) {
     return (
-      <div className="flex items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-muted-foreground text-meta">
+      <div className="flex items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-muted-foreground text-xs">
         <span>
           <T>
             The <Var>{app.server}</Var> app was closed
@@ -477,7 +483,7 @@ export function McpAppFrame(props: {
     (appDocument === null && asset._tag === "Success" && asset.mcpAppDocumentProof === undefined)
   ) {
     return (
-      <p className="rounded-card surface-panel px-3 py-2 text-meta text-muted-foreground">
+      <p className="rounded-lg border border-border px-3 py-2 text-muted-foreground text-xs">
         <T>
           The <Var>{app.server}</Var> app needs a newer <Var>{APP_BASE_NAME}</Var> server on this
           environment. Update the server to use it.
@@ -517,7 +523,7 @@ export function McpAppFrame(props: {
         {fullscreen ? (
           <div
             ref={attachFullscreenChrome}
-            className="flex h-10 shrink-0 items-center justify-between border-border border-b px-3 text-body"
+            className="flex h-10 shrink-0 items-center justify-between border-border border-b px-3 text-sm"
           >
             <span className="truncate">{app.server}</span>
             <Button
@@ -531,7 +537,7 @@ export function McpAppFrame(props: {
           </div>
         ) : null}
         {navigatedAway ? (
-          <p className="flex size-full items-center justify-center text-muted-foreground text-meta">
+          <p className="flex size-full items-center justify-center text-muted-foreground text-xs">
             <T>
               The <Var>{app.server}</Var> app left its page and was stopped
             </T>
@@ -549,7 +555,7 @@ export function McpAppFrame(props: {
             style={{ colorScheme: theme.appearance }}
           />
         ) : asset._tag === "Failure" ? (
-          <p className="flex size-full items-center justify-center text-muted-foreground text-meta">
+          <p className="flex size-full items-center justify-center text-muted-foreground text-xs">
             <T>
               Unable to load the <Var>{app.server}</Var> app
             </T>

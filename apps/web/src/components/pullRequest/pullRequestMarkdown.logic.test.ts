@@ -3,7 +3,6 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { wordsHast } from "~/markdown/wordsHast";
 import {
-  pullRequestAttachments,
   pullRequestCommentPreview,
   pullRequestFootnoteExtensions,
   pullRequestMarkdownExtensions,
@@ -136,6 +135,31 @@ describe("splitPullRequestBody", () => {
       ["user-content-user-content-fnref-2", "#user-content-fn-2"],
     ]);
   });
+
+  it("keeps a media table cell in Markdown after lifted media", () => {
+    const cell = (open: string) =>
+      [
+        `<table>\n<tr><td>${open}https://example.com/demo.mp4\nAfter[^a]\n\n</td></tr>\n</table>`,
+        "Then[^b].",
+        "[^a]: First",
+        "[^b]: Second",
+      ].join("\n\n");
+    const segments = splitPullRequestBody(cell("\n\n"));
+    const after = segments[0]?.kind === "table" ? segments[0].rows[0]![0]!.segments[1]! : null;
+    expect(renderFootnotes(after!).anchors).toEqual([
+      ["user-content-user-content-fnref-1", "#user-content-fn-1"],
+    ]);
+    expect(renderFootnotes(segments[1]!).anchors).toEqual([
+      ["user-content-user-content-fnref-2", "#user-content-fn-2"],
+    ]);
+    expect(renderFootnotes(segments[2]!).text).toMatch(/First.*Second/su);
+
+    // Without a blank line the cell stays raw HTML across the video.
+    const raw = splitPullRequestBody(cell("\n"));
+    expect(renderFootnotes(raw[1]!).anchors).toEqual([
+      ["user-content-user-content-fnref-1", "#user-content-fn-1"],
+    ]);
+  });
 });
 
 describe("pullRequestMarkdownExtensions", () => {
@@ -156,42 +180,9 @@ describe("pullRequestCommentPreview", () => {
       "Tasks keep the wrong computer",
     ],
     ["Guard the null case[^1].\n\n[^1]: Seen in production logs.", "Guard the null case."],
+    ['Linux<img src="linux.svg">Windows', "Linux Windows"],
+    ['Fixed.<img alt="Screenshot" src="a.png">Done', "Fixed. Screenshot Done"],
   ])("extracts readable text from %s", (body, expected, provider = "github") => {
     expect(pullRequestCommentPreview(body, provider)).toBe(expected);
-  });
-});
-
-describe("pullRequestAttachments", () => {
-  it("collects body media and image references once while leaving code alone", () => {
-    expect(
-      pullRequestAttachments(
-        [
-          "![Before](https://example.com/before.png)",
-          "![Again](https://example.com/before.png)",
-          "![After][result]",
-          "",
-          "[result]: https://example.com/after.png",
-          "",
-          "https://example.com/demo.mp4",
-          "",
-          "```md",
-          "![Code](https://example.com/code.png)",
-          "```",
-          "    ![Indented](https://example.com/indented.png)",
-          "![Unsafe](javascript:alert)",
-          '<img src="https://example.com/screenshot.png" alt="Screenshot" />',
-        ].join("\n"),
-      ),
-    ).toEqual([
-      { url: "https://example.com/before.png", media: "image", caption: "Image 1" },
-      { url: "https://example.com/after.png", media: "image", caption: "Image 2" },
-      { url: "https://example.com/demo.mp4", media: "video", caption: "Video 3" },
-      { url: "https://example.com/screenshot.png", media: "image", caption: "Image 4" },
-    ]);
-    expect(
-      pullRequestAttachments(
-        'Fixes the sync! See [the log](https://example.com/log.png).\n\n<IMG SRC="https://example.com/raw.png">',
-      ),
-    ).toEqual([{ url: "https://example.com/raw.png", media: "image", caption: "Image 1" }]);
   });
 });

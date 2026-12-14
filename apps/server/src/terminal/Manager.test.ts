@@ -1107,39 +1107,6 @@ it.layer(
   const readFileString = (filePath: string) =>
     Effect.flatMap(Effect.service(FileSystem.FileSystem), (fs) => fs.readFileString(filePath));
 
-  it.effect("reports the last command exit code from shell-integration marks", () =>
-    Effect.gen(function* () {
-      const { manager, ptyAdapter, getEvents } = yield* createManager();
-      yield* manager.open(openInput());
-      const process = ptyAdapter.processes[0];
-      expect(process).toBeDefined();
-      if (!process) return;
-
-      const failed = yield* Deferred.make<void>();
-      const succeeded = yield* Deferred.make<void>();
-      const unsubscribe = yield* manager.subscribe((event) =>
-        event.type === "activity" && event.lastCommandExitCode === 1
-          ? Deferred.succeed(failed, undefined).pipe(Effect.asVoid)
-          : event.type === "activity" &&
-              event.lastCommandExitCode === 0 &&
-              event.hasRunningSubprocess === false
-            ? Deferred.succeed(succeeded, undefined).pipe(Effect.asVoid)
-            : Effect.void,
-      );
-      yield* Effect.addFinalizer(() => Effect.sync(unsubscribe));
-
-      // Split across chunks: the mark must still be read once it completes.
-      process.emitData("fail\r\n\u001b]133;D;");
-      process.emitData("1\u0007\u001b]133;A\u0007$ ");
-      yield* Deferred.await(failed);
-
-      process.emitData("\u001b]633;D;0\u0007$ ");
-      yield* Deferred.await(succeeded);
-      const activityCount = (yield* getEvents).filter((event) => event.type === "activity").length;
-      expect(activityCount).toBe(2);
-    }),
-  );
-
   it.effect("rejects conditional paste chunks when the process has gone", () =>
     Effect.gen(function* () {
       const { manager, ptyAdapter } = yield* createManager();
@@ -1521,7 +1488,11 @@ it.layer(
           return yield* Effect.die("setup did not start an observed run");
         }
         const shell = ptyAdapter.processes[0]!;
-        shell.onKill = () => shell.emitExit({ exitCode: 0, signal: 0 });
+        const killed = yield* Deferred.make<void>();
+        shell.onKill = () => {
+          shell.emitExit({ exitCode: 0, signal: 0 });
+          Deferred.doneUnsafe(killed, Effect.void);
+        };
         shell.emitData(`${firstWrite}${lastWrite}`);
         yield* Deferred.await(written);
         const sentinel = String(shell.writes[0]).match(/__T3_SETUP_DONE___[a-f0-9]+:/)?.[0];
@@ -1538,11 +1509,9 @@ it.layer(
         const done = yield* result.completion.pipe(Effect.forkChild({ startImmediately: true }));
         yield* TestClock.adjust("500 millis");
         yield* endRedraw;
-        // Closing flushes history, which waits out its debounce; this stays inside the 1 s prompt wait.
-        yield* TestClock.adjust("250 millis");
 
         expect(yield* Fiber.join(done)).toMatchObject({ exitCode: 0 });
-        expect(shell.killed).toBe(true);
+        yield* Deferred.await(killed);
       }).pipe(Effect.provide(TestClock.layer())),
   );
 
@@ -1905,7 +1874,6 @@ it.layer(
       const charCodeAt = String.prototype.charCodeAt;
       let largeStringReads = 0;
       yield* Effect.gen(function* () {
-        // eslint-disable-next-line no-extend-native -- Count reads without retaining millions of spy call records.
         String.prototype.charCodeAt = function (this: string, index: number) {
           if (this.length > 4_096) largeStringReads += 1;
           return charCodeAt.call(this, index);
@@ -1921,7 +1889,6 @@ it.layer(
       }).pipe(
         Effect.ensuring(
           Effect.sync(() => {
-            // eslint-disable-next-line no-extend-native -- Restore the counting hook even when the test fails.
             String.prototype.charCodeAt = charCodeAt;
           }),
         ),
@@ -2773,7 +2740,7 @@ it.layer(
       yield* Deferred.await(exited);
       unsubExit();
 
-      // Opening another thread's terminal evicts the exited session while its debounced save is pending.
+      // The exited session was evicted. Its last save may still be in flight.
       yield* manager.open(openInput({ threadId: "thread-other", terminalId: "term-other" }));
 
       // Close thread-1 with deleteHistory; the evicted terminal's pending save must drain before erase.

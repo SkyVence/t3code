@@ -8,7 +8,7 @@ import {
 import { AsyncResult } from "effect/reactivity";
 import { StrictMode, type ReactNode } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { cdp, page, userEvent } from "vite-plus/test/browser";
+import { cdp, userEvent } from "vite-plus/test/browser";
 import { act, fakeTimers, render } from "../../../test/render";
 import appCss from "~/index.css?inline";
 import { isMacPlatform } from "~/lib/utils";
@@ -137,6 +137,7 @@ vi.mock(import("~/browser/openFileInPreview"), async (original) => {
 vi.mock(import("./OfficeFilePreview"), () => ({
   OfficeFilePreview: ({ src }: { src: string }) => <div data-testid="office-preview">{src}</div>,
 }));
+vi.mock(import("./FileBreadcrumbs"), () => ({ FileBreadcrumbs: () => <></> }));
 vi.mock(import("./FileBrowserPanel"), () => ({
   default: ({ onRefreshSelectedFile }: { onRefreshSelectedFile?: () => void }) => (
     <div role="tree">
@@ -169,7 +170,6 @@ vi.mock(import("./projectFilesQueryState"), async (original) => ({
     readError: state.readError,
     isNotFile: false,
     isFile: true,
-    isBinary: false,
     refresh: state.fileRefresh,
   }),
   getOptimisticProjectFileQueryData: () => state.optimistic,
@@ -186,8 +186,8 @@ vi.mock(import("./projectFilesQueryState"), async (original) => ({
 }));
 
 import { __resetClientSettingsPersistenceForTests } from "~/hooks/useSettings";
+import { useComposerDraftStore } from "~/composerDraftStore";
 import FilePreviewPanel from "./FilePreviewPanel";
-import { PanelTabSlotsContext } from "../PanelTabBreadcrumb";
 
 const environmentId = EnvironmentId.make("markdown-preview-test");
 const threadRef = { environmentId, threadId: ThreadId.make("thread") };
@@ -288,14 +288,8 @@ describe("source file focus", () => {
     using _style = { [Symbol.dispose]: () => style.remove() };
     await preloadHighlighter({ themes: Object.values(DEFAULT_THEMES), langs: ["typescript"] });
     const panel = () => (
-      <div {...workspaceAreaProps("panel", 1, "Workspace panel")} style={{ width: 900 }}>
-        <PanelTabSlotsContext
-          value={{ breadcrumb: null, actions: null, registerActions: () => () => {} }}
-        >
-          <div data-right-panel-surface-content>
-            {filePreview("src/orchestration-v2/server.ts")}
-          </div>
-        </PanelTabSlotsContext>
+      <div {...workspaceAreaProps("panel", 1, "Workspace panel")}>
+        <div data-right-panel-surface-content>{filePreview("server.ts")}</div>
       </div>
     );
     const editorHasFocus = () => expect(deepActiveElement()?.matches("[data-content]")).toBe(true);
@@ -305,29 +299,15 @@ describe("source file focus", () => {
     using _focus = { [Symbol.dispose]: focus.dispose };
     expect(focus.focus("panel")).toBe(true);
     state.file = {
-      relativePath: "src/orchestration-v2/server.ts",
+      relativePath: "server.ts",
       contents: "const server = 1;\n",
       byteLength: 18,
       truncated: false,
     };
     await screen.rerender(panel());
     await vi.waitFor(editorHasFocus);
-    await expect.element(screen.getByRole("button", { name: "More file actions" })).toBeVisible();
     await userEvent.keyboard("x");
     await vi.waitFor(() => expect(deepActiveElement()?.textContent).toContain("xconst server"));
-
-    const crumbs = screen.getByRole("navigation", { name: "File path" }).element();
-    const currentCrumb = crumbs.querySelector<HTMLElement>("[aria-current='page']")!;
-    const breadcrumbViewport = crumbs.closest<HTMLElement>("[data-slot='scroll-area-viewport']")!;
-    screen.container.querySelector<HTMLElement>(
-      "[data-right-panel-surface-content]",
-    )!.parentElement!.style.width = "320px";
-    await vi.waitFor(() => {
-      const current = currentCrumb.getBoundingClientRect();
-      const viewport = breadcrumbViewport.getBoundingClientRect();
-      expect(current.left).toBeGreaterThanOrEqual(viewport.left - 1);
-      expect(current.right).toBeLessThanOrEqual(viewport.right + 1);
-    });
 
     (deepActiveElement() as HTMLElement).blur();
     expect(focus.focus("panel", false)).toBe(true);
@@ -550,6 +530,7 @@ describe("source file scroll", () => {
   ])(
     "$label",
     async ({
+      label,
       startLine,
       initialScrollLine,
       direction,
@@ -566,10 +547,8 @@ describe("source file scroll", () => {
 
       const lines = Array.from({ length: 400 }, (_, index) => `line ${index + 1} markdown content`);
       const contents = `${lines.join("\n")}\n`;
-      // Its own file per case: the preview restores a file's scroll position across mounts.
-      const relativePath = `notes-${direction}-${startLine}.md`;
       state.file = {
-        relativePath,
+        relativePath: "notes.md",
         contents,
         byteLength: contents.length,
         truncated: false,
@@ -577,7 +556,8 @@ describe("source file scroll", () => {
 
       await using screen = await render(
         <div style={{ width: 560, height: 400, display: "flex", flexDirection: "column" }}>
-          {filePreview(relativePath)}
+          {/* Each case gets its own thread so it does not resume the previous case's scroll. */}
+          {filePreview("notes.md", null, null, { environmentId, threadId: ThreadId.make(label) })}
         </div>,
       );
 
@@ -676,18 +656,6 @@ describe("source file scroll", () => {
 });
 
 describe("rendered Markdown task saves", () => {
-  it("opens Markdown source until a rendered preview is requested", async () => {
-    using _settings = setup();
-    localStorage.removeItem("t3code.renderMarkdown");
-    await using screen = await render(
-      <div className="flex h-150 w-240">{markdownPreview(false)}</div>,
-    );
-    await expect
-      .element(screen.getByRole("button", { name: "Show preview", exact: true }))
-      .toHaveAttribute("aria-pressed", "true");
-    expect(screen.container.querySelector('input[type="checkbox"]')).toBeNull();
-  });
-
   it("renders the whole file of a truncated read, read-only", async () => {
     using _settings = setup();
     state.assetUrl = {
@@ -762,6 +730,29 @@ describe("workspace document previews", () => {
   });
 });
 
+describe("workspace image previews", () => {
+  it("keeps an unchanged image loaded across commands and reloads it on refresh", async () => {
+    using _settings = setup();
+    localStorage.setItem("t3code.fileExplorerOpen", "true");
+    state.assetUrl = {
+      _tag: "Success",
+      url: "/favicon-16x16.png",
+      expiresAt: Number.MAX_SAFE_INTEGER,
+      fileRevision: "revision-1",
+    };
+    const image = () => screen.container.querySelector("img[src^='/favicon-16x16.png']");
+    await using screen = await render(filePreview("diagram.png", "mutation-1"));
+    await vi.waitFor(() => expect(image()).not.toBeNull(), { timeout: 5_000 });
+    const loaded = image();
+
+    await screen.rerender(filePreview("diagram.png", "mutation-2"));
+    expect(image(), "an unchanged image was remounted").toBe(loaded);
+
+    await userEvent.click(screen.getByRole("button", { name: "Refresh workspace files" }));
+    await vi.waitFor(() => expect(image()).not.toBe(loaded));
+  });
+});
+
 describe("open file in preview browser", () => {
   it("mints a fresh asset URL on every click so the browser cannot reuse cached bytes", async () => {
     using _settings = setup();
@@ -772,14 +763,11 @@ describe("open file in preview browser", () => {
       truncated: false,
     };
     await using screen = await render(filePreview("page.html"));
-    const openInBrowser = async () => {
-      await userEvent.click(screen.getByRole("button", { name: "More file actions" }));
-      await userEvent.click(page.getByRole("menuitem", { name: "Open file in preview browser" }));
-    };
+    const button = screen.getByRole("button", { name: "Open file in preview browser" });
 
-    await openInBrowser();
+    await userEvent.click(button);
     await vi.waitFor(() => expect(state.openedBrowserUrls).toHaveLength(1));
-    await openInBrowser();
+    await userEvent.click(button);
     await vi.waitFor(() => expect(state.openedBrowserUrls).toHaveLength(2));
 
     expect(state.openedBrowserUrls[1], "the second click reused the first signed URL").not.toBe(
@@ -911,43 +899,178 @@ describe("rendered Markdown relative images", () => {
   );
 });
 
-describe("file breadcrumb reveal", () => {
-  it("reveals the current breadcrumb without scrolling an ancestor strip", async () => {
+describe("source file highlight quoting", () => {
+  it("quotes a multi-line highlighted selection into the composer and opens comment form from the floating toolbar", async () => {
     using _settings = setup();
     const style = document.createElement("style");
     style.textContent = appCss;
     document.head.append(style);
     using _style = { [Symbol.dispose]: () => style.remove() };
+    await preloadHighlighter({ themes: Object.values(DEFAULT_THEMES), langs: ["typescript"] });
+    const quoteThread = {
+      environmentId,
+      threadId: ThreadId.make("quote-highlight-thread"),
+    };
+    const contents = [
+      "const alpha = 1;",
+      "const beta = 2;",
+      "const gamma = 3;",
+      "const delta = 4;",
+    ].join("\n");
     state.file = {
-      relativePath: "apps/web/src/components/files/deeply/nested/SurfaceHost.tsx",
-      contents: "export const ok = true;\n",
-      byteLength: 24,
+      relativePath: "src/sample.ts",
+      contents,
+      byteLength: contents.length,
       truncated: false,
     };
+
     await using screen = await render(
-      <div data-ancestor-strip="" style={{ width: 400, overflowX: "auto", display: "flex" }}>
-        <div style={{ width: 700, flexShrink: 0 }} />
-        <div style={{ width: 320, flexShrink: 0 }}>
-          <PanelTabSlotsContext
-            value={{ breadcrumb: null, actions: null, registerActions: () => () => {} }}
-          >
-            <div data-right-panel-surface-content>
-              {filePreview("apps/web/src/components/files/deeply/nested/SurfaceHost.tsx")}
-            </div>
-          </PanelTabSlotsContext>
-        </div>
+      <div style={{ height: 500, width: 800, display: "flex", flexDirection: "column" }}>
+        {filePreview("src/sample.ts", null, null, quoteThread)}
       </div>,
     );
-    const ancestor = screen.container.querySelector<HTMLElement>("[data-ancestor-strip]")!;
-    const crumbs = screen.getByRole("navigation", { name: "File path" }).element();
-    const currentCrumb = crumbs.querySelector<HTMLElement>("[aria-current='page']")!;
-    const breadcrumbViewport = crumbs.closest<HTMLElement>("[data-slot='scroll-area-viewport']")!;
-    await vi.waitFor(() => {
-      const current = currentCrumb.getBoundingClientRect();
-      const viewport = breadcrumbViewport.getBoundingClientRect();
-      expect(current.left).toBeGreaterThanOrEqual(viewport.left - 1);
-      expect(current.right).toBeLessThanOrEqual(viewport.right + 1);
+
+    const root = await vi.waitFor(() => {
+      const shadowRoot = screen.container.querySelector("diffs-container")?.shadowRoot;
+      expect(shadowRoot?.querySelector("[data-content]")).not.toBeNull();
+      return shadowRoot!;
     });
-    expect(ancestor.scrollLeft).toBe(0);
+    const firstLine = root.querySelector<HTMLElement>('[data-line="1"]')!;
+    await userEvent.click(firstLine);
+    await vi.waitFor(() => {
+      expect(deepActiveElement()?.matches("[data-content]")).toBe(true);
+      expect(root.querySelector("[data-caret]")).not.toBeNull();
+    });
+
+    await userEvent.keyboard("{Shift>}{ArrowDown}{ArrowDown}{ArrowRight}{/Shift}");
+    const quoteButton = await vi.waitFor(() => {
+      const toolbar = document.querySelector("[data-file-selection-toolbar]");
+      expect(toolbar).not.toBeNull();
+      const button = toolbar!.querySelector<HTMLButtonElement>(
+        'button[aria-label="Quote selection in composer"]',
+      );
+      expect(button).not.toBeNull();
+      return button!;
+    });
+
+    await userEvent.click(quoteButton);
+    await vi.waitFor(() => {
+      const comments =
+        useComposerDraftStore.getState().getComposerDraft(quoteThread)?.reviewComments ?? [];
+      expect(comments).toHaveLength(1);
+      expect(comments[0]).toMatchObject({
+        filePath: "src/sample.ts",
+        sectionId: "file:src/sample.ts",
+        sectionTitle: "File excerpt",
+        rangeLabel: "L1 to L3",
+        text: "",
+        fenceLanguage: "ts",
+        diff: "const alpha = 1;\nconst beta = 2;\nconst gamma = 3;",
+      });
+    });
+    await vi.waitFor(() =>
+      expect(document.querySelector("[data-file-selection-toolbar]")).toBeNull(),
+    );
+
+    // Highlight again and click Comment -> inline form exposes zero-note Quote action.
+    await userEvent.click(firstLine);
+    await vi.waitFor(() => {
+      expect(deepActiveElement()?.matches("[data-content]")).toBe(true);
+      expect(root.querySelector("[data-caret]")).not.toBeNull();
+    });
+    await userEvent.keyboard("{Shift>}{ArrowDown}{ArrowRight}{/Shift}");
+    const commentButton = await vi.waitFor(() => {
+      const button = document.querySelector<HTMLButtonElement>(
+        '[data-file-selection-toolbar] button[aria-label="Comment on selection"]',
+      );
+      expect(button).not.toBeNull();
+      return button!;
+    });
+    await userEvent.click(commentButton);
+    const inlineQuoteButton = await vi.waitFor(() => {
+      const annotation = screen.container.querySelector("[data-diff-comment-annotation]");
+      expect(annotation).not.toBeNull();
+      const button = Array.from(annotation!.querySelectorAll("button")).find(
+        (candidate) => candidate.textContent?.trim() === "Quote",
+      );
+      expect(button).toBeDefined();
+      return button!;
+    });
+    await userEvent.click(inlineQuoteButton);
+    await vi.waitFor(() => {
+      const comments =
+        useComposerDraftStore.getState().getComposerDraft(quoteThread)?.reviewComments ?? [];
+      expect(comments).toHaveLength(2);
+      expect(comments[1]).toMatchObject({
+        rangeLabel: "L1 to L2",
+        sectionTitle: "File excerpt",
+        text: "",
+      });
+      expect(screen.container.querySelector("[data-diff-comment-annotation]")).toBeNull();
+    });
+  });
+
+  it("dismisses the floating toolbar on Escape and when the file reloads from disk", async () => {
+    using _settings = setup();
+    const style = document.createElement("style");
+    style.textContent = appCss;
+    document.head.append(style);
+    using _style = { [Symbol.dispose]: () => style.remove() };
+    await preloadHighlighter({ themes: Object.values(DEFAULT_THEMES), langs: ["typescript"] });
+    const dismissThread = {
+      environmentId,
+      threadId: ThreadId.make("quote-dismiss-thread"),
+    };
+    const renderFile = (contents: string) => {
+      state.file = {
+        relativePath: "src/dismiss.ts",
+        contents,
+        byteLength: contents.length,
+        truncated: false,
+      };
+      return (
+        <div className="flex h-[500px] w-[800px] flex-col">
+          {filePreview("src/dismiss.ts", null, null, dismissThread)}
+        </div>
+      );
+    };
+
+    await using screen = await render(renderFile("const one = 1;\nconst two = 2;\n"));
+    const root = await vi.waitFor(() => {
+      const shadowRoot = screen.container.querySelector("diffs-container")?.shadowRoot;
+      expect(shadowRoot?.querySelector("[data-content]")).not.toBeNull();
+      return shadowRoot!;
+    });
+    const firstLine = root.querySelector<HTMLElement>('[data-line="1"]')!;
+    await userEvent.click(firstLine);
+    await vi.waitFor(() => {
+      expect(deepActiveElement()?.matches("[data-content]")).toBe(true);
+      expect(root.querySelector("[data-caret]")).not.toBeNull();
+    });
+
+    await userEvent.keyboard("{Shift>}{ArrowDown}{ArrowRight}{/Shift}");
+    await vi.waitFor(() =>
+      expect(document.querySelector("[data-file-selection-toolbar]")).not.toBeNull(),
+    );
+
+    await userEvent.keyboard("{Escape}");
+    await vi.waitFor(() =>
+      expect(document.querySelector("[data-file-selection-toolbar]")).toBeNull(),
+    );
+
+    await userEvent.click(firstLine);
+    await vi.waitFor(() => {
+      expect(deepActiveElement()?.matches("[data-content]")).toBe(true);
+      expect(root.querySelector("[data-caret]")).not.toBeNull();
+    });
+    await userEvent.keyboard("{Shift>}{ArrowDown}{ArrowRight}{/Shift}");
+    await vi.waitFor(() =>
+      expect(document.querySelector("[data-file-selection-toolbar]")).not.toBeNull(),
+    );
+
+    await screen.rerender(renderFile("const one = 10;\nconst two = 20;\n"));
+    await vi.waitFor(() =>
+      expect(document.querySelector("[data-file-selection-toolbar]")).toBeNull(),
+    );
   });
 });

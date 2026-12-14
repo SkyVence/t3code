@@ -8,6 +8,7 @@ import { threadSearchPullRequests } from "@t3tools/shared/threadPullRequests";
 
 import {
   applyThreadPullRequestLinkUpdate,
+  legacyThreadPullRequestKey,
   linkedPullRequestMenuIcon,
   linkedPullRequestMenuTitle,
   openFirstPullRequestListLines,
@@ -84,6 +85,20 @@ describe("applyThreadPullRequestLinkUpdate", () => {
       link(1),
       updated,
     ]);
+  });
+
+  it("keys a Cursor Origin branch pull request under its git host like a pasted link", () => {
+    const url = "https://cursor.com/codebase/acme/widgets/pull/42";
+    const branch = legacyThreadPullRequestKey({ repository: "acme/widgets", number: 42, url });
+    expect(branch).toEqual({ host: "origin.cursor.com", repository: "acme/widgets", number: 42 });
+    expect(
+      threadPullRequestKeysEqual(branch, {
+        host: "origin.cursor.com",
+        repository: "acme/widgets",
+        number: 42,
+        url,
+      }),
+    ).toBe(true);
   });
 });
 
@@ -258,26 +273,6 @@ describe("threadPullRequestSearchTerms", () => {
     expect(terms).toContain("#34");
     expect(terms.join(" ")).not.toContain("56");
   });
-});
-
-it("limits preview rows without changing chain order, depth, or stack counts", () => {
-  const layers = Array.from({ length: 1125 }, (_, index) =>
-    link(index + 1, { linkedAt: "2026-01-01T00:00:00Z" }),
-  );
-  const chains = [
-    { kind: "derived" as const, layers, depths: layers.map((_, index) => index) },
-    {
-      kind: "derived" as const,
-      layers: [link(2000, { linkedAt: "2026-01-02T00:00:00Z" })],
-      depths: [0],
-    },
-  ];
-  const full = pullRequestListLines(chains);
-  expect(full).toHaveLength(1126);
-  expect(full[0]!.link.number).toBe(2000);
-  expect(pullRequestListLines(chains, 5)).toEqual(full.slice(0, 5));
-  expect(pullRequestListLines(chains, 5)[1]!.stack?.size).toBe(1125);
-  expect(pullRequestListLines(chains, 0)).toEqual([]);
 });
 
 describe("pullRequestListLines and derived caching", () => {

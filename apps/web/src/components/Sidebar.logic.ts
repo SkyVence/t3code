@@ -12,7 +12,6 @@ import {
 import {
   hasUnseenCompletion,
   resolveThreadListStatus,
-  type ThreadListStatus,
   type ThreadListStatusInput,
 } from "@t3tools/client-runtime/state/thread-status";
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
@@ -217,7 +216,6 @@ export type SidebarListMarker =
   | "active-placeholder"
   | "settled-placeholder"
   | "pinned-divider"
-  | "project-folders"
   | "working-header"
   | "snoozed-header"
   | "settled-header";
@@ -256,9 +254,7 @@ function sectionAtSidebarSlot(items: readonly SidebarListItem[], index: number):
     const item = items[i]!;
     if (item.kind !== "marker") continue;
     if (item.marker === "pinned-divider") section = "active";
-    // Folders own their order, so like Working nothing drops among them.
-    else if (item.marker === "working-header" || item.marker === "project-folders")
-      section = "working";
+    else if (item.marker === "working-header") section = "working";
     else if (item.marker === "snoozed-header") section = "snoozed";
     else if (item.marker === "settled-header") section = "settled";
   }
@@ -296,6 +292,7 @@ const hiddenIn = (item: SidebarListItem | undefined, group: string) =>
  * Where a drag over `overId` puts the dragged row. A thread dropped under a group's heading or
  * between its members joins the group; dropped anywhere else in Pinned or Active, it leaves its
  * group. A heading moves with its members, within its section and never into another group.
+ * In Active, groups list above ungrouped threads, so a drop across that line returns null.
  */
 export function resolveSidebarDropTarget(
   items: readonly SidebarListItem[],
@@ -344,7 +341,6 @@ export function resolveSidebarDropTarget(
     if (item.kind === "marker") {
       if (item.marker === "pinned-divider") currentSection = "active";
       else if (
-        item.marker === "project-folders" ||
         item.marker === "working-header" ||
         item.marker === "snoozed-header" ||
         item.marker === "settled-header"
@@ -370,6 +366,21 @@ export function resolveSidebarDropTarget(
             (inGroup(after, before.group) || before.group === own)
           ? before.group
           : null;
+  const loose = (item: SidebarListItem | undefined) =>
+    item?.kind === "thread" && item.group === undefined;
+  const below = moved
+    .slice(at + block.length)
+    .find((item, index, rest) =>
+      item.kind === "marker"
+        ? !item.marker.endsWith("-placeholder")
+        : item.kind === "thread" || inGroup(rest[index + 1], item.group),
+    );
+  // Active lists groups before ungrouped threads, so a row cannot land on the other side of that line.
+  const crosses =
+    group === null
+      ? below?.kind === "group" || (below?.kind === "thread" && !loose(below))
+      : loose(before);
+  if (section === "active" && crosses) return null;
   // The first member of a row's unit: the row itself, or the first member of its group.
   const lead = (index: number, step: 1 | -1): string | null => {
     const item = moved[index];
@@ -381,7 +392,9 @@ export function resolveSidebarDropTarget(
         ? lead(index + step, step)
         : null;
     }
-    if (item.kind === "thread" && item.group === undefined) return item.key;
+    // In Active, a unit is bounded only by units of its own kind.
+    if (section === "active" && loose(item) === (group !== null)) return lead(index + step, step);
+    if (loose(item)) return item.key;
     let first = index;
     while (inGroup(moved[first - 1], item.group!)) first -= 1;
     if (item.kind === "group") first += 1;
@@ -488,9 +501,7 @@ export function sidebarThreadKeyAtY(list: HTMLElement, y: number): string | null
 
 export function resolveSidebarReorderableThreadKeys(input: {
   readonly threads: ReadonlyArray<Pick<SidebarThreadSummary, "environmentId" | "id">>;
-  readonly serverConfigs:
-    | ReadonlySet<EnvironmentId>
-    | ReadonlyMap<EnvironmentId, Pick<EnvironmentServerConfig, "environment">>;
+  readonly serverConfigs: ReadonlyMap<EnvironmentId, Pick<EnvironmentServerConfig, "environment">>;
   readonly connectedEnvironmentIds: readonly EnvironmentId[];
 }) {
   const connectedEnvironmentIds = new Set(input.connectedEnvironmentIds);
@@ -848,14 +859,12 @@ export function buildBulkTitleRegenerationContextMenuItem(input: {
     return {
       id: "regenerate-title",
       label: m(msg`Regenerating… (${{ count: input.supportedCount }})`),
-      icon: "refresh-cw",
       disabled: true,
     };
   }
   return {
     id: "regenerate-title",
     label: m(msg`Regenerate titles (${{ count: input.actionableCount }})`),
-    icon: "refresh-cw",
   };
 }
 
@@ -863,7 +872,7 @@ export function buildBulkUnpinContextMenuItem(input: {
   pinnedCount: number;
 }): ContextMenuItem<"unpin"> | null {
   if (input.pinnedCount === 0) return null;
-  return { id: "unpin", label: m(msg`Unpin (${{ count: input.pinnedCount }})`), icon: "pin-off" };
+  return { id: "unpin", label: m(msg`Unpin (${{ count: input.pinnedCount }})`) };
 }
 
 export interface ThreadStatusPill {
@@ -1205,55 +1214,15 @@ export function groupSidebarThreadsByProject<
 }
 
 export type SidebarV2TopStatusKind =
-  | "connecting"
-  | "reconnecting"
-  | "offline"
   | "approval"
   | "done"
   | "failed"
   | "limited"
   | "input"
   | "request"
-  | "preparing"
   | "waiting"
   | "woke"
   | "working";
-
-export function resolveSidebarV2TopStatus(input: {
-  readonly status: ThreadListStatus;
-  readonly isUnread: boolean;
-  readonly isWoke: boolean;
-}): SidebarV2TopStatusKind | null {
-  if (input.status === "preparing") {
-    return "preparing";
-  }
-  if (input.status === "working") {
-    return "working";
-  }
-  if (input.status === "waiting") {
-    return "waiting";
-  }
-  if (input.status === "approval") {
-    return "approval";
-  }
-  if (input.status === "input" || input.status === "request") {
-    return input.status;
-  }
-  if (
-    input.status === "connecting" ||
-    input.status === "reconnecting" ||
-    input.status === "offline"
-  ) {
-    return input.status;
-  }
-  if (input.status === "failed" || input.status === "limited") {
-    return input.status;
-  }
-  if (input.isWoke) {
-    return "woke";
-  }
-  return input.isUnread ? "done" : null;
-}
 
 export { pinOrderKeyBetween };
 export { sortPinnedThreadsByOrderKey as sortPinnedThreadsForSidebar } from "@t3tools/client-runtime/state/thread-sort";
@@ -1308,8 +1277,8 @@ export function resolveThreadStatusPill(input: {
   if (thread.hasPendingApprovals || thread.pendingSubagentRequest === "approval") {
     return {
       label: msg("Pending Approval"),
-      colorClass: "text-warning-foreground",
-      dotClass: "bg-warning",
+      colorClass: "text-amber-600 dark:text-amber-300/90",
+      dotClass: "bg-amber-500 dark:bg-amber-300/90",
       pulse: false,
     };
   }
@@ -1317,8 +1286,8 @@ export function resolveThreadStatusPill(input: {
   if (thread.hasPendingUserInput || thread.pendingSubagentRequest === "user_input") {
     return {
       label: msg("Awaiting Input"),
-      colorClass: "text-info-foreground",
-      dotClass: "bg-info",
+      colorClass: "text-indigo-600 dark:text-indigo-300/90",
+      dotClass: "bg-indigo-500 dark:bg-indigo-300/90",
       pulse: false,
     };
   }
@@ -1354,8 +1323,8 @@ export function resolveThreadStatusPill(input: {
   ) {
     return {
       label: msg("Working"),
-      colorClass: "text-info-foreground",
-      dotClass: "bg-info",
+      colorClass: "text-sky-600 dark:text-sky-300/80",
+      dotClass: "bg-sky-500 dark:bg-sky-300/80",
       pulse: true,
     };
   }
@@ -1367,8 +1336,8 @@ export function resolveThreadStatusPill(input: {
   ) {
     return {
       label: msg("Connecting"),
-      colorClass: "text-info-foreground",
-      dotClass: "bg-info",
+      colorClass: "text-sky-600 dark:text-sky-300/80",
+      dotClass: "bg-sky-500 dark:bg-sky-300/80",
       pulse: true,
     };
   }
@@ -1391,9 +1360,7 @@ export function resolveThreadStatusPill(input: {
     };
   }
 
-  if (backgroundWorkHoldsCompletion(thread.pendingBackgroundTasks ?? [])) {
-    return { ...waiting, label: msg("Monitoring") };
-  }
+  if (backgroundWorkHoldsCompletion(thread.pendingBackgroundTasks ?? [])) return waiting;
 
   const hasPlanReadyPrompt =
     !thread.hasPendingUserInput &&
@@ -1403,8 +1370,8 @@ export function resolveThreadStatusPill(input: {
   if (hasPlanReadyPrompt) {
     return {
       label: msg("Plan Ready"),
-      colorClass: "text-merged-foreground",
-      dotClass: "bg-merged",
+      colorClass: "text-violet-600 dark:text-violet-300/90",
+      dotClass: "bg-violet-500 dark:bg-violet-300/90",
       pulse: false,
     };
   }
@@ -1412,8 +1379,8 @@ export function resolveThreadStatusPill(input: {
   if (hasUnseenCompletion(thread)) {
     return {
       label: msg("Completed"),
-      colorClass: "text-success-foreground",
-      dotClass: "bg-success",
+      colorClass: "text-emerald-600 dark:text-emerald-300/90",
+      dotClass: "bg-emerald-500 dark:bg-emerald-300/90",
       pulse: false,
     };
   }

@@ -23,10 +23,10 @@ import type {
   PullRequestMergeCapabilities,
   PullRequestMergeMethod,
   PullRequestMergeQueueRemoval,
+  PullRequestMergeQueueEntry,
   PullRequestMergeability,
   PullRequestOmittedFileStat,
   PullRequestReaction,
-  PullRequestReviewRequestEvent,
   PullRequestReactionContent,
   PullRequestReviewCommentDraft,
   PullRequestReviewDecision,
@@ -139,6 +139,7 @@ export interface ProviderChangeRequestSummary {
   /** Absent means the read did not report auto-merge state, not that it is off. */
   readonly autoMergeEnabled?: boolean | undefined;
   readonly autoMergeMethod?: PullRequestMergeMethod | undefined;
+  readonly mergeQueue?: PullRequestMergeQueueEntry | undefined;
 }
 
 export interface ProviderChangeRequestStackLayer {
@@ -283,6 +284,7 @@ export interface ProviderChangeRequestDetail extends ProviderChangeRequest {
   readonly behindBy?: number;
   readonly autoMergeEnabled?: boolean;
   readonly autoMergeMethod?: PullRequestMergeMethod;
+  readonly mergeQueue?: PullRequestMergeQueueEntry;
   readonly workflowApprovalsRequired?: number;
   readonly mergeQueueRemoval?: PullRequestMergeQueueRemoval;
 }
@@ -298,8 +300,6 @@ export interface ProviderChangeRequestActivity {
   readonly overviewThreads?: ReadonlyArray<PullRequestOverviewThread>;
   readonly commits: ReadonlyArray<PullRequestCommit>;
   readonly reactions?: ReadonlyArray<PullRequestReaction>;
-  /** Review requests from the host's timeline, where it keeps them. */
-  readonly reviewRequests?: ReadonlyArray<PullRequestReviewRequestEvent>;
 }
 
 export interface ProviderDiffSlice {

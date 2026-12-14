@@ -20,6 +20,7 @@ import { useOrderWhileOpen } from "~/hooks/useOrderWhileOpen";
 import { useProjectPin } from "~/hooks/useProjectGroupUpdate";
 import { shortcutLabelForCommand } from "~/keybindings";
 import type { SidebarProjectSnapshot } from "~/sidebarProjectGrouping";
+import { textDirection } from "~/textDirection";
 import { ProjectRowActions } from "../ProjectComboboxRow";
 import { ProjectEnvironmentBadge } from "../ProjectEnvironmentBadge";
 import { ProjectFavicon } from "../ProjectFavicon";
@@ -256,7 +257,7 @@ export function SidebarProjectScopeMenu({
               <span
                 key={project.projectKey}
                 className={
-                  index === 0 ? "flex" : "-ml-1 flex rounded-kbd bg-(--sidebar) ring-2 ring-sidebar"
+                  index === 0 ? "flex" : "-ml-1 flex rounded-[25%] bg-sidebar ring-2 ring-sidebar"
                 }
               >
                 <ProjectFavicon
@@ -279,7 +280,7 @@ export function SidebarProjectScopeMenu({
             />
           </span>
         ) : (
-          <FolderIcon className="size-3.5" />
+          <FolderIcon className="size-4" />
         )}
       </ComboboxTrigger>
       {/* Refocusing the trigger after a pointer close shows its focus ring and opens its tooltip. */}
@@ -353,7 +354,7 @@ export function SidebarProjectScopeMenu({
                   value={key}
                 >
                   <FolderPlusIcon className="size-4 shrink-0" />
-                  <span className="min-w-0 truncate text-body">{label}</span>
+                  <span className="min-w-0 truncate text-sm">{label}</span>
                   {/* Keeps "Add project" as tall as the project rows. */}
                   <span className="ml-auto size-7 shrink-0 sm:size-6" />
                 </ComboboxItem>
@@ -390,7 +391,12 @@ export function SidebarProjectScopeMenu({
                     <FolderIcon className="size-4 shrink-0" />
                   )}
                 </ProjectScopeRowIcon>
-                <span className="min-w-0 truncate text-body">{label}</span>
+                <span
+                  className="min-w-0 truncate text-sm"
+                  dir={project ? textDirection(label) : undefined}
+                >
+                  {label}
+                </span>
                 {project && showProjectEnvironments ? (
                   <ProjectEnvironmentBadge
                     group={project}

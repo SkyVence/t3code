@@ -246,11 +246,14 @@ export function SavedBackendListRow({
       (lastDescriptor === undefined ? null : { environment: lastDescriptor }),
   );
   const routeCount = connectionRoutes(environment.entry).length;
-  const subtitleText = diagnosis
-    ? environmentTransportLabel(environment, connectedTarget, messages)
-    : resumingServerUpdate
-      ? gt`Restarting`
-      : status.text;
+  const subtitleText = [
+    environmentTransportLabel(environment, connectedTarget, messages),
+    // The headline below names the failure in full.
+    diagnosis ? null : resumingServerUpdate ? gt`Restarting` : status.text,
+    enabled && versionMismatch ? serverVersion : null,
+  ]
+    .filter((value): value is string => value !== null)
+    .join(" · ");
 
   const showUpdateAction =
     enabled &&
@@ -258,8 +261,7 @@ export function SavedBackendListRow({
     versionMismatch !== null &&
     (serverUpdateState.status === "idle" || serverUpdateState.status === "failed");
 
-  const statusTooltip = `${environmentTransportLabel(environment, connectedTarget, messages)}
-${serverVersion ? `${gt`Version ${{ version: serverVersion }}`}\n` : ""}${
+  const statusTooltip = `${
     unsupported
       ? (connectionErrorText(environment.connection, messages) ??
         connectionStatusText(environment.connection, messages))
@@ -278,7 +280,7 @@ ${serverVersion ? `${gt`Version ${{ version: serverVersion }}`}\n` : ""}${
       label={environment.label}
       dimmed={!enabled}
       subtitle={
-        <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+        <span className="flex min-w-0 items-center gap-1">
           <Tooltip>
             {/* The status can change while the tooltip is open, and base-ui only
                 re-measures the popup when the trigger's payload changes. */}
@@ -303,10 +305,14 @@ ${serverVersion ? `${gt`Version ${{ version: serverVersion }}`}\n` : ""}${
               {statusTooltip}
             </TooltipPopup>
           </Tooltip>
-          <InlineButton
-            tone="muted"
+          <span aria-hidden className="shrink-0">
+            ·
+          </span>
+          <button
+            type="button"
             aria-expanded={routesOpen}
             onClick={() => setRoutesOpen((open) => !open)}
+            className="inline-flex shrink-0 items-center gap-0.5 rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
           >
             {routeCount === 1
               ? gt`Routes`
@@ -324,12 +330,16 @@ ${serverVersion ? `${gt`Version ${{ version: serverVersion }}`}\n` : ""}${
                 routesOpen && "rotate-90",
               )}
             />
-          </InlineButton>
-          <InlineButton
-            tone="muted"
+          </button>
+          <span aria-hidden className="shrink-0">
+            ·
+          </span>
+          <button
+            type="button"
             aria-expanded={permissionsOpen}
             aria-controls={`remote-permissions-${environmentId}`}
             onClick={() => setPermissionsOpen((open) => !open)}
+            className="inline-flex shrink-0 items-center gap-0.5 rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
           >
             <T>Permissions</T>
             <ChevronRightIcon
@@ -339,7 +349,7 @@ ${serverVersion ? `${gt`Version ${{ version: serverVersion }}`}\n` : ""}${
                 permissionsOpen && "rotate-90",
               )}
             />
-          </InlineButton>
+          </button>
         </span>
       }
       below={
@@ -561,7 +571,7 @@ export function LocalEnvironmentMcpUrlRow({ entry }: { readonly entry: Connectio
                 : gt`Give this URL to an agent that can reach this environment: ${{ url: mcpUrl }}`
       }
       control={
-        <Button size="sm" variant="secondary" onClick={() => copyMcpUrl(mcpUrl, { url: mcpUrl })}>
+        <Button size="sm" variant="outline" onClick={() => copyMcpUrl(mcpUrl, { url: mcpUrl })}>
           <T>Copy</T>
         </Button>
       }
@@ -722,7 +732,7 @@ function ConfiguredCloudLinkRow({
   // a fresh sign-in offers both linking and publishing.
   const signedOut = isSignedIn === false;
   const signInButton = (
-    <Button size="sm" variant="secondary" onClick={openAuthPrompt}>
+    <Button size="sm" variant="outline" onClick={openAuthPrompt}>
       <T>Sign in</T>
     </Button>
   );
@@ -745,22 +755,18 @@ function ConfiguredCloudLinkRow({
     reachability?.status === "reachable" ? (
       formatConnectReachable(reachability)
     ) : reachability?.status === "unreachable" ? (
-      <span className="block text-destructive-foreground">
+      <span className="block text-destructive">
         {[reachability.reason, reachability.hint, gt`Fix: ${{ fix: reachability.fix }}`]
           .filter(Boolean)
           .join(" ")}{" "}
-        <InlineButton
-          tone="destructive"
-          render={
-            <a
-              href={connectReachabilityHelpUrl(reachability.cause)}
-              target="_blank"
-              rel="noreferrer"
-            />
-          }
+        <a
+          href={connectReachabilityHelpUrl(reachability.cause)}
+          target="_blank"
+          rel="noreferrer"
+          className="underline underline-offset-2"
         >
           <T>More info</T>
-        </InlineButton>
+        </a>
       </span>
     ) : null;
 
@@ -978,7 +984,7 @@ export function CloudLinkRow({
 function EmptyRemoteEnvironments({ cloudEnabled = true }: { readonly cloudEnabled?: boolean }) {
   const gt = useGT();
   return (
-    <Empty size="compact">
+    <Empty className="min-h-52">
       <EmptyMedia variant="icon">
         <ChevronsLeftRightEllipsisIcon />
       </EmptyMedia>

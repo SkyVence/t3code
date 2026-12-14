@@ -1,7 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
 import { ProjectIconColor } from "@t3tools/contracts";
-import { DEFAULT_CLIENT_SETTINGS, type SurfaceStyle } from "@t3tools/contracts/settings";
-import { resolveMobileSurfaceStyleTokens } from "@t3tools/shared/mobileSurfaceStyle";
 import {
   DEFAULT_MOBILE_THEME_ID,
   flattenThemeColor,
@@ -31,6 +29,7 @@ const FIXED = {
     composerSendDisabled: "rgba(0, 0, 0, 0.09)",
     done: "#007a55",
     working: "#0084d1",
+    workingHalo: "rgba(0, 166, 244, 0.25)",
     warning: "#bb4d00",
     online: "#009966",
     merged: "#7f22fe",
@@ -56,6 +55,7 @@ const FIXED = {
     composerSendDisabled: "rgba(255, 255, 255, 0.14)",
     done: "#5ee9b5",
     working: "#00bcff",
+    workingHalo: "rgba(0, 188, 255, 0.25)",
     warning: "#ffb86a",
     online: "#00d492",
     merged: "#a684ff",
@@ -158,11 +158,7 @@ function withVisibleSelection(variables: MobileThemeVariables): MobileThemeVaria
 }
 
 /** apps/mobile's theme tokens for a color theme, under the names Nitro's components use. */
-function buildTheme(
-  themeId: ThemeId,
-  appearance: MobileThemeAppearance,
-  surfaceStyle: SurfaceStyle,
-) {
+function buildTheme(themeId: ThemeId, appearance: MobileThemeAppearance) {
   const baseVariables = getMobileThemeVariables(
     themeId === "material-you" ? DEFAULT_MOBILE_THEME_ID : themeId,
     appearance,
@@ -193,7 +189,6 @@ function buildTheme(
     clerkForegroundMuted: clerk["--color-foreground-muted"],
     clerkBorder: clerk["--color-border"],
     appearance,
-    surfaceTokens: resolveMobileSurfaceStyleTokens(surfaceStyle, v, appearance === "dark"),
     header: flattenThemeColor(v["--color-header"], v["--color-screen"]),
     headerForeground: v["--color-header-foreground"],
     composerSurface: v["--color-composer-surface"],
@@ -219,6 +214,7 @@ function buildTheme(
     secondaryFill: v["--color-secondary"],
     secondaryFillForeground: v["--color-secondary-foreground"],
     separator: v["--color-separator"],
+    dotSeparator: v["--color-dot-separator"],
     subtle: v["--color-subtle"],
     warningBackground: v["--color-warning"],
     warningBorder: v["--color-warning-border"],
@@ -233,6 +229,7 @@ function buildTheme(
     prominentActionForeground: v["--color-prominent-action-foreground"],
     userBubble: v["--color-user-bubble"],
     userBubbleForeground: v["--color-user-bubble-foreground"],
+    userBubbleForegroundMuted: v["--color-user-bubble-foreground-muted"],
     codeBackground: v["--color-md-code-bg"],
     placeholder: v["--color-placeholder"],
     icon: v["--color-icon"],
@@ -260,15 +257,11 @@ export type Theme = ReturnType<typeof buildTheme>;
 
 const cache = new Map<string, Theme>();
 
-export function themeFor(
-  themeId: ThemeId,
-  appearance: MobileThemeAppearance,
-  surfaceStyle = DEFAULT_CLIENT_SETTINGS.surfaceStyle,
-): Theme {
-  const key = `${themeId}:${appearance}:${surfaceStyle}`;
+export function themeFor(themeId: ThemeId, appearance: MobileThemeAppearance): Theme {
+  const key = `${themeId}:${appearance}`;
   let theme = cache.get(key);
   if (theme === undefined) {
-    theme = buildTheme(themeId, appearance, surfaceStyle);
+    theme = buildTheme(themeId, appearance);
     cache.set(key, theme);
   }
   return theme;
@@ -311,8 +304,7 @@ export function useTheme(): Theme {
   const themeId = useAtomValue(preferencesAtom, (preferences) =>
     appearance === "dark" ? preferences.darkThemeId : preferences.lightThemeId,
   );
-  const surfaceStyle = useAtomValue(preferencesAtom, (preferences) => preferences.surfaceStyle);
-  return themeFor(themeId, appearance, surfaceStyle);
+  return themeFor(themeId, appearance);
 }
 
 // apps/mobile's project monogram colors: Tailwind 500, on a 15% tint of itself.

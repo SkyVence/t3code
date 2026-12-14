@@ -4,6 +4,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
+import { desktopDownloadPage } from "@t3tools/shared/cliRelease";
 import type { DesktopUpdateChannel } from "@t3tools/contracts";
 import * as Electron from "electron";
 import { msg } from "gt-i18n";
@@ -97,6 +98,24 @@ const checkForUpdatesFromMenu = Effect.gen(function* () {
       ),
       buttons: [m(msg("OK"))],
     });
+  } else if (updateState.status === "manual" && updateState.availableVersion) {
+    const { response } = yield* electronDialog.showMessageBox({
+      type: "info",
+      title: m(msg("Manual update required")),
+      message: m(msg`T3 Code ${{ version: updateState.availableVersion }} is available.`),
+      detail: m(
+        msg(
+          "This copy can’t install updates. Run the AppImage directly or install the .deb on Ubuntu or Debian.",
+        ),
+      ),
+      buttons: [m(msg("Open downloads")), m(msg("Later"))],
+      defaultId: 0,
+      cancelId: 1,
+    });
+    if (response === 0) {
+      const shell = yield* ElectronShell.ElectronShell;
+      yield* shell.openExternal(desktopDownloadPage(updateState.channel));
+    }
   } else if (updateState.status === "available") {
     const { response } = yield* electronDialog.showMessageBox({
       type: "info",
@@ -262,8 +281,7 @@ export const make = Effect.gen(function* () {
           { role: "services", label: m(msg({ context: "macOS app menu item" })`Services`) },
           { type: "separator" },
           { role: "hide", label: m(msg`Hide ${{ appName: environment.displayName }}`) },
-          // alt+cmd+H focuses the pane on the left; Hide Others keeps its item.
-          { role: "hideOthers", label: m(msg("Hide Others")), accelerator: "" },
+          { role: "hideOthers", label: m(msg("Hide Others")) },
           {
             role: "unhide",
             label: m(msg({ context: "macOS app menu item, shows hidden apps" })`Show All`),
@@ -356,10 +374,9 @@ export const make = Effect.gen(function* () {
             accelerator: "Shift+CmdOrCtrl+R",
             click: mainContentsClick("forceReload"),
           },
-          // alt+cmd+I and J belong to the layout keys on macOS.
           {
             label: m(msg("Toggle Developer Tools")),
-            accelerator: environment.platform === "darwin" ? "Alt+Shift+Command+I" : "Ctrl+Shift+I",
+            accelerator: environment.platform === "darwin" ? "Alt+Command+I" : "Ctrl+Shift+I",
             click: mainContentsClick("toggleDevTools"),
           },
           {

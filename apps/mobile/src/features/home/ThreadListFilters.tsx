@@ -3,7 +3,6 @@ import { Pressable, ScrollView } from "react-native";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { Chip } from "../../components/ui/Chip";
 import { ListFilterMenu } from "../layout/workspace/ListFilterMenu";
-import { THREAD_LIST_V2_SIDEBAR_ROW_STYLE } from "../threads/thread-list-v2-row-appearance";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import type { EnvironmentId } from "@t3tools/contracts";
 import type {
@@ -36,19 +35,11 @@ export function ThreadListFilters(props: {
       horizontal
       showsHorizontalScrollIndicator={false}
       style={{ marginHorizontal: -props.gutter, overflow: "visible" }}
-      // Same inset as the rows below: phone rows use `px-5`, sidebar rows the card padding.
-      contentContainerClassName={props.gutter ? undefined : "px-5"}
-      contentContainerStyle={{
-        ...(props.gutter
-          ? { paddingHorizontal: props.gutter + THREAD_LIST_V2_SIDEBAR_ROW_STYLE.paddingHorizontal }
-          : {}),
-        paddingTop: 16,
-        paddingBottom: 10,
-        gap: 8,
-      }}
+      contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 2, paddingBottom: 10, gap: 8 }}
     >
       <ListFilterMenu
         label={selectedEnvironment?.label ?? gt`All environments`}
+        selectionIcon={selectedEnvironment?.icon}
         accessibilityLabel={gt`Filter threads by environment`}
         active={selectedEnvironment !== undefined}
         actions={[
@@ -60,6 +51,7 @@ export function ThreadListFilters(props: {
           ...props.environments.map((environment) => ({
             id: JSON.stringify(environment.environmentId),
             title: environment.label,
+            image: environment.icon,
             state:
               environment.environmentId === props.selectedEnvironmentId
                 ? ("on" as const)

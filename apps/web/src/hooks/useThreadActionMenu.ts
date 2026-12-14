@@ -17,7 +17,6 @@ import {
 import { canSnooze, effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
 import {
   AuthOrchestrationOperateScope,
-  type ContextMenuItem,
   type ScopedThreadRef,
   type ThreadId,
   type ContextMenuSource,
@@ -32,10 +31,14 @@ import {
   isThreadTriageAction,
   threadActionRequiresOperate,
   type ThreadActionMenuId,
+  type ThreadActionMenuState,
 } from "../components/threadActionMenu.logic";
 import { titleRegenerationToast } from "../components/threadTitleRegenerationToast";
 import { stackedThreadToast, toastManager } from "../components/ui/toast";
 import { copyThreadReference } from "../lib/copyThreadReference";
+import { popOutThread } from "../threadPopoutActions";
+import { closeThreadPopout, isThreadPoppedOut, threadPopoutsSupported } from "../threadPopoutStore";
+import { buildThreadRouteParams } from "../threadRoutes";
 import { m } from "../i18n/messages";
 import { threadChipCopyTarget } from "@t3tools/client-runtime/thread-reference";
 import { threadCanStartHandoff } from "@t3tools/client-runtime/state/peerLinks";
@@ -65,7 +68,6 @@ import { useCopyToClipboard } from "./useCopyToClipboard";
 import { useNewThreadHandler } from "./useHandleNewThread";
 import { useClientSettings } from "./useSettings";
 import { canTurnThreadIntoProject, useThreadActions } from "./useThreadActions";
-import { deleteConfirm } from "../confirmDialog";
 
 function failureToast(title: string, error: unknown) {
   toastManager.add(
@@ -77,8 +79,6 @@ function failureToast(title: string, error: unknown) {
   );
 }
 
-const NEW_SIDE_CHAT_MENU_ID = "thread:new-side-chat";
-
 export function useThreadActionMenu(input: {
   readonly threadRef: ScopedThreadRef | null;
   readonly projectCwd: string | null;
@@ -86,21 +86,10 @@ export function useThreadActionMenu(input: {
   readonly onStartRename?: (() => void) | undefined;
   readonly onFind?: ((threadRef: ScopedThreadRef) => void) | undefined;
   readonly canShareWithGuest: boolean;
-  /** Tab actions prepended to the thread menu, read when it opens. */
-  readonly leadingItems?: () => readonly ContextMenuItem<string>[];
-  readonly onLeadingAction?: (id: string) => void;
-  readonly onNewSideChat?: (() => void) | undefined;
+  /** Only where the menu belongs to the open thread, which is what the shortcuts act on. */
+  readonly shortcutLabel?: ThreadActionMenuState["shortcutLabel"];
 }) {
-  const {
-    threadRef,
-    projectCwd,
-    onStartRename,
-    onFind,
-    canShareWithGuest,
-    leadingItems,
-    onLeadingAction,
-    onNewSideChat,
-  } = input;
+  const { threadRef, projectCwd, onStartRename, onFind, canShareWithGuest, shortcutLabel } = input;
   const router = useRouter();
   const projects = useProjects();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
@@ -131,6 +120,7 @@ export function useThreadActionMenu(input: {
   const confirmThreadDelete = useClientSettings((s) => s.confirmThreadDelete);
   const confirmThreadArchive = useClientSettings((s) => s.confirmThreadArchive);
   const timestampFormat = useClientSettings((s) => s.timestampFormat);
+  const threadPopoutWindowsEnabled = useClientSettings((s) => s.threadPopoutWindowsEnabled);
   const { copyToClipboard: copyPathToClipboard } = useCopyToClipboard<{ path: string }>({
     onError: (error) => failureToast(m(msg("Failed to copy path")), error),
   });
@@ -147,7 +137,7 @@ export function useThreadActionMenu(input: {
   });
 
   /** The thread's menu as of now, and a runner for its actions. Null until the thread loads. */
-  const readMenu = () => {
+  const readMenu = (shortcutLabel?: ThreadActionMenuState["shortcutLabel"]) => {
     if (threadRef === null) return null;
     const thread = readThreadShell(threadRef);
     if (!thread) return null;
@@ -163,14 +153,18 @@ export function useThreadActionMenu(input: {
     const isRegeneratingTitle = thread.titleRegeneration != null;
     const snoozePresets = resolveSnoozePresets(now, timestampFormat, threadRef.environmentId);
     const groups = joinableGroups([thread]);
+    // The menu item the user reads decides the action, also when the pop-out closes meanwhile.
+    const wasPoppedOut = isThreadPoppedOut(threadRef);
     const items = buildThreadActionMenuItems({
       canOperate: readEnvironmentScope(threadRef.environmentId, AuthOrchestrationOperateScope),
       canTriage: threadTriagePermitted(threadRef.environmentId),
       canFind: onFind !== undefined,
+      // With Labs off, an open window still offers its way back.
+      canPopout: threadPopoutsSupported && (threadPopoutWindowsEnabled || wasPoppedOut),
+      isPoppedOut: wasPoppedOut,
       canRename: onStartRename !== undefined,
       ...(groups ? { grouped: !!thread.group, groups } : {}),
       branch: thread.branch ?? null,
-      projectFilter: null,
       isPinned: thread.pinnedAt != null,
       isSettled: supports.settlement && thread.settledOverride === "settled",
       autoSettleEnabled: thread.autoSettleDisabledAt == null,
@@ -189,6 +183,7 @@ export function useThreadActionMenu(input: {
       canContinueElsewhere:
         threadCanStartHandoff(thread.handoff) && readCanMoveThreads(threadRef.environmentId),
       canTurnIntoProject: canTurnThreadIntoProject(threadRef),
+      ...(shortcutLabel ? { shortcutLabel } : {}),
     });
     const run = async (action: ThreadActionMenuId) => {
       const api = readLocalApi();
@@ -246,6 +241,19 @@ export function useThreadActionMenu(input: {
           return;
         case "find":
           onFind?.(threadRef);
+          return;
+        case "popout":
+          if (!wasPoppedOut) {
+            popOutThread(threadRef);
+            return;
+          }
+          closeThreadPopout(threadRef);
+          // The thread comes into view in the main window. Chosen in the pop-out, its router
+          // also brings that window to the front.
+          void router.navigate({
+            to: "/$environmentId/$threadId",
+            params: buildThreadRouteParams(threadRef),
+          });
           return;
         case "project-settings": {
           const project = projects.find(
@@ -400,14 +408,11 @@ export function useThreadActionMenu(input: {
           if (confirmThreadDelete) {
             const confirmed = await settlePromise(() =>
               api.dialogs.confirm(
-                m(
-                  msg`This deletes "${{ title: thread.title }}" and its chat history. You can't undo this.`,
-                ),
-                deleteConfirm({
-                  variant: "destructive",
-                  title: m(msg("Delete thread?")),
-                  confirmLabel: m(msg("Delete thread")),
-                }),
+                [
+                  m(msg`Delete thread "${{ title: thread.title }}"?`),
+                  m(msg("This permanently clears conversation history for this thread.")),
+                ].join("\n"),
+                { variant: "destructive" },
               ),
             );
             if (confirmed._tag === "Failure" || !confirmed.value) return;
@@ -434,7 +439,7 @@ export function useThreadActionMenu(input: {
     void (async () => {
       const api = readLocalApi();
       if (!api || threadRef === null) return;
-      const menu = readMenu();
+      const menu = readMenu(shortcutLabel);
       if (!menu) {
         failureToast(
           m(msg("Thread actions unavailable")),
@@ -442,33 +447,9 @@ export function useThreadActionMenu(input: {
         );
         return;
       }
-      const leading = leadingItems?.() ?? [];
-      const leadingIds = new Set(leading.map((item) => item.id));
-      const sideChatItems: ContextMenuItem<string>[] = onNewSideChat
-        ? [{ id: NEW_SIDE_CHAT_MENU_ID, label: m(msg("New side chat")), icon: "messages-square" }]
-        : [];
-      const menuItems: ContextMenuItem<string>[] = [
-        ...sideChatItems,
-        ...leading.map((item, index) =>
-          index === 0 && sideChatItems.length > 0 ? { ...item, separatorBefore: true } : item,
-        ),
-        ...menu.items.map((item, index) =>
-          index === 0 && (leading.length > 0 || sideChatItems.length > 0)
-            ? { ...item, separatorBefore: true }
-            : item,
-        ),
-      ];
-      const clicked = await settlePromise(() => api.contextMenu.show(menuItems, position, source));
+      const clicked = await settlePromise(() => api.contextMenu.show(menu.items, position, source));
       if (clicked._tag === "Failure" || clicked.value === null) return;
-      if (clicked.value === NEW_SIDE_CHAT_MENU_ID) {
-        onNewSideChat?.();
-        return;
-      }
-      if (leadingIds.has(clicked.value)) {
-        onLeadingAction?.(clicked.value);
-        return;
-      }
-      await menu.run(clicked.value as ThreadActionMenuId);
+      await menu.run(clicked.value);
     })();
   };
 

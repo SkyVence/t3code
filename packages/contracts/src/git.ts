@@ -90,8 +90,6 @@ export const VcsRef = Schema.Struct({
   upstreamRef: Schema.optional(GitRefName),
   current: Schema.Boolean,
   isDefault: Schema.Boolean,
-  /** Unix seconds of the ref's last commit, for the picker's age column. */
-  lastCommitAt: Schema.optional(NonNegativeInt),
   worktreePath: NonBlankString.pipe(Schema.NullOr),
 });
 export type VcsRef = typeof VcsRef.Type;
@@ -228,16 +226,6 @@ const VcsStatusChangeRequest = Schema.Struct({
   updatedAt: Schema.optional(Schema.NullOr(Schema.String)),
 });
 
-/** How a working-tree file differs from HEAD; the files tree labels rows with it. */
-export const VcsWorkingTreeFileStatus = Schema.Literals([
-  "added",
-  "modified",
-  "deleted",
-  "renamed",
-  "untracked",
-]);
-export type VcsWorkingTreeFileStatus = typeof VcsWorkingTreeFileStatus.Type;
-
 const VcsStatusLocalShape = {
   isRepo: Schema.Boolean,
   sourceControlProvider: Schema.optional(SourceControlProviderInfo),
@@ -254,8 +242,6 @@ const VcsStatusLocalShape = {
         path: GitFilePath,
         insertions: NonNegativeInt,
         deletions: NonNegativeInt,
-        /** Optional for compatibility with older servers. */
-        status: Schema.optional(VcsWorkingTreeFileStatus),
       }),
     ),
     filesOmitted: Schema.optional(Schema.Boolean),
@@ -449,9 +435,28 @@ export class TextGenerationError extends Schema.TaggedError<TextGenerationError>
   }
 }
 
+/** Why GitManager, not the host, refused to open a pull request. Reported in analytics. */
+export const GitManagerFailureReason = Schema.Literals([
+  "branch-missing",
+  "branch-not-checked-out",
+  "worktree-stale",
+  "head-moved",
+  "detached-head",
+  "head-is-base",
+  "not-pushed",
+  "unpushed-commits",
+  "push-failed",
+  "upstream-not-recorded",
+  "push-hooks-unreadable",
+  "private-unsupported",
+  "body-not-written",
+]);
+export type GitManagerFailureReason = typeof GitManagerFailureReason.Type;
+
 export class GitManagerError extends Schema.TaggedError<GitManagerError>()("GitManagerError", {
   operation: Schema.String,
   cwd: Schema.String,
+  reason: ForwardCompatibleOptional(GitManagerFailureReason),
   detail: Schema.String,
   cause: Schema.optional(Schema.Defect()),
 }) {

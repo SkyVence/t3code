@@ -52,6 +52,7 @@ import {
   type ProviderInstanceId,
   type ProviderThreadId,
   type ServerProvider,
+  type ScopedProjectRef,
   type ScopedThreadRef,
   type ThreadContextRecord,
   type EnvironmentContextRecord,
@@ -126,6 +127,7 @@ type ThreadProjection = EnvironmentThread["projection"];
 type ThreadStructureRow = ThreadStructure["visibleTurnItems"][number];
 
 export const LAST_INVOKED_SCRIPT_BY_PROJECT_KEY = "t3code:last-invoked-script-by-project";
+export const MAX_HIDDEN_MOUNTED_TERMINAL_THREADS = 10;
 
 export const ENVIRONMENT_RECONNECT_WARNING_GRACE_MS = 2_000;
 
@@ -282,15 +284,6 @@ export function shouldOpenProactiveTurnDiff(input: {
     (input.previousRunningTurnId === undefined ||
       input.settledTurnId === input.previousRunningTurnId)
   );
-}
-
-export function shouldShowComposerTasks(input: {
-  steps: ReadonlyArray<{ status: string }>;
-  planRunSettled: boolean;
-  isSendBusy: boolean;
-}): boolean {
-  if (!input.planRunSettled) return true;
-  return !input.isSendBusy && input.steps.some((step) => step.status !== "completed");
 }
 
 export function resolveProactiveTurnDiffAction(input: {
@@ -478,6 +471,16 @@ export function resolveThreadSwitchTimeline<T extends readonly unknown[]>(input:
   return input.nextEntries;
 }
 
+export function startNewThreadForProject(
+  projectRef: ScopedProjectRef | null,
+  handleNewThread: (projectRef: ScopedProjectRef) => Promise<unknown>,
+): boolean {
+  if (projectRef === null) return false;
+  void handleNewThread(projectRef);
+
+  return true;
+}
+
 export function resolveThreadMetadataUpdateForNextTurn(input: {
   currentModelSelection: ModelSelection;
   nextModelSelection?: ModelSelection;
@@ -630,6 +633,37 @@ export function getAntigravitySendBlockReason(
     return resolve(msg("That Antigravity model is no longer available. Choose another model."));
   }
   return null;
+}
+
+export function reconcileMountedTerminalThreadIds(input: {
+  currentThreadIds: ReadonlyArray<string>;
+  openThreadIds: ReadonlyArray<string>;
+  activeThreadId: string | null;
+  activeThreadTerminalOpen: boolean;
+  maxHiddenThreadCount?: number;
+}): string[] {
+  const openThreadIdSet = new Set(input.openThreadIds);
+  const hiddenThreadIds = input.currentThreadIds.filter(
+    (threadId) => threadId !== input.activeThreadId && openThreadIdSet.has(threadId),
+  );
+  const maxHiddenThreadCount = Math.max(
+    0,
+    input.maxHiddenThreadCount ?? MAX_HIDDEN_MOUNTED_TERMINAL_THREADS,
+  );
+  const nextThreadIds =
+    hiddenThreadIds.length > maxHiddenThreadCount
+      ? hiddenThreadIds.slice(-maxHiddenThreadCount)
+      : hiddenThreadIds;
+
+  if (
+    input.activeThreadId &&
+    input.activeThreadTerminalOpen &&
+    !nextThreadIds.includes(input.activeThreadId)
+  ) {
+    nextThreadIds.push(input.activeThreadId);
+  }
+
+  return nextThreadIds;
 }
 
 // Null identifies the project checkout when a launch or session is known.
@@ -1182,10 +1216,6 @@ export function hasServerAcknowledgedLocalDispatch(input: {
   );
 }
 
-export function isCoveredByModal(element: Pick<Element, "closest"> | null): boolean {
-  return element?.closest('[aria-hidden="true"]') != null;
-}
-
 // Window return puts the caret in the composer unless focus or a selection is deliberate: another
 // text field, a terminal, an open dialog, menu, or popup, a region, timeline, or sidebar row reached
 // from the keyboard, a region with its own keys (aria-keyshortcuts), or selected text the composer
@@ -1488,8 +1518,7 @@ export function planComposerTurn(input: {
   readonly sendEnvMode: DraftThreadEnvMode;
   readonly worktreePath: string | null;
   readonly activeThreadBranch: string | null;
-  /** False for a plain folder that tracks repositories: each starts from its own default branch. */
-  readonly projectIsGitRepo: boolean;
+  readonly projectIsGitRepo: boolean | undefined;
   /** For such a plain folder: the branch its repositories start from where they have it. */
   readonly plainProjectBaseBranch?: string | undefined;
   /** The server launches a No project worktree request at its root, so it needs no base. */
@@ -1522,15 +1551,16 @@ export function planComposerTurn(input: {
     // fall back to local execution when branch selection is missing.
     missingWorktreeBaseBranch:
       shouldCreateWorktree &&
-      input.projectIsGitRepo &&
+      input.projectIsGitRepo === true &&
       !input.activeThreadBranch &&
       !input.isScratchProject,
-    // The launch schema requires a base ref; `HEAD` leaves each repository on its default branch.
+    // Omit the base while repository detection is pending. `HEAD` uses each repository’s default branch.
     baseBranchForWorktree: !shouldCreateWorktree
       ? null
-      : input.projectIsGitRepo
-        ? input.activeThreadBranch
-        : input.plainProjectBaseBranch || "HEAD",
+      : input.projectIsGitRepo === false
+        ? input.plainProjectBaseBranch || "HEAD"
+        : (input.activeThreadBranch ??
+          (input.projectIsGitRepo === undefined && !input.isScratchProject ? undefined : null)),
     compactBeforeSend,
     turnDispatchMode:
       compactBeforeSend || (input.sendQueuesBehindSetup && dispatchMode !== "steer")
@@ -1539,7 +1569,7 @@ export function planComposerTurn(input: {
     shouldQueueBehindActiveRun:
       compactBeforeSend ||
       input.sendQueuesBehindSetup ||
-      (input.phase === "running" && dispatchMode === "queue"),
+      ((input.phase === "running" || input.phase === "connecting") && dispatchMode === "queue"),
   };
 }
 
@@ -1724,6 +1754,23 @@ export function deriveThreadPendingBackgroundTasks(
     runs: projection.runs,
     pullRequests: projection.thread.pullRequests,
   });
+}
+
+export function hasThreadStartCheckpoint(
+  projection: ThreadStructure | null,
+  hasMoreHistory: boolean,
+) {
+  if (!projection || !findRevertCheckpoint(projection, 0)) return false;
+  // The current fork's marker separates the paged parent prefix from all local runs.
+  return (
+    !hasMoreHistory ||
+    projection.visibleTurnItems.some(
+      (row) =>
+        row.visibility === "synthetic" &&
+        row.item.type === "fork" &&
+        row.item.targetThreadId === projection.thread.id,
+    )
+  );
 }
 
 /** A visible predecessor pins a rewind through its provider turn or the first destination handoff. */

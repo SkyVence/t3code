@@ -21,6 +21,7 @@ import {
   type ShortcutEventLike as SharedShortcutEventLike,
   type ShortcutModifierStateLike,
   type ShortcutKeyboardLayoutMap,
+  shiftedBracketKey,
   shortcutKeyFromEvent as sharedShortcutKeyFromEvent,
 } from "@t3tools/shared/keybindings";
 import { isElectron } from "./env";
@@ -54,8 +55,6 @@ export interface ShortcutMatchContext {
   previewOpen: boolean;
   isWeb: boolean;
   isDesktop: boolean;
-  /** macOS, where mod is Cmd. Optional: derived from the platform unless given. */
-  isMac?: boolean;
   editableFocus?: boolean;
   [key: string]: boolean;
 }
@@ -94,8 +93,8 @@ function resolveContext(options: ShortcutMatchOptions | undefined): ShortcutMatc
     previewOpen: false,
     isWeb: !isElectron,
     isDesktop: isElectron,
-    isMac: isMacPlatform(resolvePlatform(options)),
     editableFocus: false,
+    isMac: isMacPlatform(resolvePlatform(options)),
     ...options?.context,
   };
 }
@@ -146,37 +145,39 @@ export function shortcutForContext(
   return resolveShortcutForComposerModifier(binding, Boolean(context.composerRequiresModifier));
 }
 
-type EffectiveShortcutsByCommand = ReadonlyMap<KeybindingCommand, readonly KeybindingShortcut[]>;
-
-// Label lookups run on every render of many components; one walk per keybindings array and context.
-const effectiveShortcutsCache = new WeakMap<
-  ResolvedKeybindingsConfig,
-  Map<string, EffectiveShortcutsByCommand>
->();
-
-function effectiveShortcutsByCommand(
+export function effectiveShortcutsForCommand(
   keybindings: ResolvedKeybindingsConfig,
-  options: ShortcutMatchOptions | undefined,
-): EffectiveShortcutsByCommand {
+  command: KeybindingCommand,
+  options?: ShortcutMatchOptions,
+): KeybindingShortcut[] {
+  // Only bindings for the same key at or after the command's first rule can claim or shadow it.
+  let singleKey: string | null = null;
+  let boundKeys: Set<string> | null = null;
+  let firstCommandIndex = -1;
+  for (let index = 0; index < keybindings.length; index += 1) {
+    const binding = keybindings[index];
+    if (!binding || binding.command !== command) continue;
+    if (firstCommandIndex === -1) firstCommandIndex = index;
+    const key = binding.shortcut.key;
+    if (singleKey === null) {
+      singleKey = key;
+    } else if (singleKey !== key) {
+      boundKeys ??= new Set([singleKey]);
+      boundKeys.add(key);
+    }
+  }
+  if (singleKey === null) return [];
+
   const platform = resolvePlatform(options);
   const context = resolveContext(options);
-  const cacheKey = `${platform}|${Object.keys(context)
-    .toSorted()
-    .map((name) => `${name}:${context[name] ? 1 : 0}`)
-    .join(",")}`;
-  let byContext = effectiveShortcutsCache.get(keybindings);
-  if (!byContext) {
-    byContext = new Map();
-    effectiveShortcutsCache.set(keybindings, byContext);
-  }
-  const cached = byContext.get(cacheKey);
-  if (cached) return cached;
-
   const claimedShortcuts = new Set<string>();
-  const effective = new Map<KeybindingCommand, KeybindingShortcut[]>();
-  for (let index = keybindings.length - 1; index >= 0; index -= 1) {
+  const effective: KeybindingShortcut[] = [];
+
+  for (let index = keybindings.length - 1; index >= firstCommandIndex; index -= 1) {
     const binding = keybindings[index];
     if (!binding) continue;
+    const key = binding.shortcut.key;
+    if (boundKeys === null ? key !== singleKey : !boundKeys.has(key)) continue;
     if (!matchesWhenClause(binding.whenAst, context)) continue;
 
     const shortcut = shortcutForContext(binding, context);
@@ -186,20 +187,12 @@ function effectiveShortcutsByCommand(
     }
 
     claimedShortcuts.add(conflictKey);
-    const shortcuts = effective.get(binding.command);
-    if (shortcuts) shortcuts.push(shortcut);
-    else effective.set(binding.command, [shortcut]);
+    if (binding.command === command) {
+      effective.push(shortcut);
+    }
   }
-  byContext.set(cacheKey, effective);
-  return effective;
-}
 
-export function effectiveShortcutsForCommand(
-  keybindings: ResolvedKeybindingsConfig,
-  command: KeybindingCommand,
-  options?: ShortcutMatchOptions,
-): KeybindingShortcut[] {
-  return [...(effectiveShortcutsByCommand(keybindings, options).get(command) ?? [])];
+  return effective;
 }
 
 function findEffectiveShortcutForCommand(
@@ -207,7 +200,7 @@ function findEffectiveShortcutForCommand(
   command: KeybindingCommand,
   options?: ShortcutMatchOptions,
 ): KeybindingShortcut | null {
-  return effectiveShortcutsByCommand(keybindings, options).get(command)?.[0] ?? null;
+  return effectiveShortcutsForCommand(keybindings, command, options)[0] ?? null;
 }
 
 function matchesCommandShortcut(
@@ -279,11 +272,15 @@ function matchShortcutCommand(
     if (indexes) candidates.push(...indexes);
   }
   if (candidates.length === 0) return null;
-  // A key that types a shortcut symbol is that symbol first; its US position is only a fallback
-  // (a JIS "[" key sits at BracketRight and must not resolve to the "]" binding).
+  // A typed symbol ranks first, then the bracket a Shift-typed brace stands for; the US position
+  // is only a fallback (a JIS "[" key sits at BracketRight and must not resolve to "]").
   const typedKey = normalizeEventKey(event.key);
-  const typedSymbol = SHORTCUT_SYMBOL_KEYS.has(typedKey) ? typedKey : undefined;
-  const typedRank = (index: number) => (keybindings[index]?.shortcut.key === typedSymbol ? 1 : 0);
+  const bracketKey = shiftedBracketKey(event);
+  const typedSymbol = SHORTCUT_SYMBOL_KEYS.has(typedKey) || bracketKey ? typedKey : undefined;
+  const typedRank = (index: number) => {
+    const key = keybindings[index]?.shortcut.key;
+    return key === typedSymbol ? 2 : key === bracketKey ? 1 : 0;
+  };
   candidates.sort((left, right) => typedRank(right) - typedRank(left) || right - left);
   const matchesKey = (binding: ResolvedKeybindingRule) => {
     const modifierShortcut = resolveShortcutForComposerModifier(binding, true);
@@ -330,7 +327,6 @@ function matchShortcutCommand(
     if (!matchesWhenClause(binding.whenAst, bindingContext)) continue;
     return binding.command;
   }
-
   return null;
 }
 
@@ -546,6 +542,17 @@ export function isSidebarToggleShortcut(
   );
 }
 
+export function isOpenFavoriteEditorShortcut(
+  event: ShortcutEventLike,
+  keybindings: ResolvedKeybindingsConfig,
+  options?: ShortcutMatchOptions,
+): boolean {
+  return (
+    event.repeat !== true &&
+    matchesCommandShortcut(event, keybindings, "editor.openFavorite", options)
+  );
+}
+
 /**
  * Whether the keypress should bold text in the rich-text composer: Mod+B
  * without extra modifiers, with text selected. Tiptap binds the same chord, so
@@ -598,6 +605,32 @@ export function isTerminalClearShortcut(
     !event.altKey &&
     !event.shiftKey
   );
+}
+
+/** Cmd+F on macOS. Elsewhere Ctrl+Shift+F, like the terminal's copy and select all, so Ctrl+F still reaches the shell. */
+export function isTerminalFindShortcut(
+  event: ShortcutEventLike,
+  platform = navigator.platform,
+): boolean {
+  if (event.type !== undefined && event.type !== "keydown") return false;
+  if (normalizeEventKey(event.key) !== "f" || event.altKey) return false;
+  return isMacPlatform(platform)
+    ? event.metaKey && !event.ctrlKey && !event.shiftKey
+    : event.ctrlKey && event.shiftKey && !event.metaKey;
+}
+
+/** Mod+G steps an open find bar to the next match and Mod+Shift+G to the previous one. */
+export function findStepFromShortcut(
+  event: ShortcutEventLike,
+  platform = navigator.platform,
+): 1 | -1 | null {
+  if (event.type !== undefined && event.type !== "keydown") return null;
+  if (event.altKey || !resolveEventKeys(event).has("g")) return null;
+  const mod = isMacPlatform(platform)
+    ? event.metaKey && !event.ctrlKey
+    : event.ctrlKey && !event.metaKey;
+  if (!mod) return null;
+  return event.shiftKey ? -1 : 1;
 }
 
 export function terminalDeleteShortcutData(
@@ -655,38 +688,4 @@ export function terminalNavigationShortcutData(
   }
 
   return null;
-}
-
-const ELECTRON_KEY_NAMES: Record<string, string> = {
-  arrowleft: "Left",
-  arrowright: "Right",
-  arrowup: "Up",
-  arrowdown: "Down",
-  escape: "Escape",
-  enter: "Enter",
-  " ": "Space",
-  home: "Home",
-  end: "End",
-  tab: "Tab",
-};
-
-/**
- * A command's key for a context menu row: the label the web menu shows and
- * the accelerator the desktop menu shows beside the item. Empty when the
- * command has no key.
- */
-export function contextMenuShortcutFields(
-  keybindings: ResolvedKeybindingsConfig,
-  command: KeybindingCommand,
-): { shortcut?: string; accelerator?: string } {
-  const shortcut = findEffectiveShortcutForCommand(keybindings, command);
-  if (!shortcut) return {};
-  const parts: string[] = [];
-  if (shortcut.modKey) parts.push("CmdOrCtrl");
-  if (shortcut.metaKey) parts.push("Super");
-  if (shortcut.ctrlKey) parts.push("Ctrl");
-  if (shortcut.altKey) parts.push("Alt");
-  if (shortcut.shiftKey) parts.push("Shift");
-  parts.push(ELECTRON_KEY_NAMES[shortcut.key] ?? shortcut.key.toUpperCase());
-  return { shortcut: formatShortcutLabel(shortcut), accelerator: parts.join("+") };
 }

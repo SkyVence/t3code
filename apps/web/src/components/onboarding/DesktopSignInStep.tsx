@@ -283,8 +283,8 @@ function SignInPage({
                 return (
                   <Button
                     key={method}
-                    variant="secondary"
-                    size="default"
+                    variant="outline"
+                    size="lg"
                     disabled={methods === undefined || busy}
                     onClick={() => signInWith(method)}
                   >

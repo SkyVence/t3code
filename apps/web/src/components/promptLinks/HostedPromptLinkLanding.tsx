@@ -1,5 +1,4 @@
 import { parseNewThreadLink } from "@t3tools/client-runtime/prompt-links";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
 import {
   type LinkedPrompt,
   promptLinkAppPath,
@@ -7,7 +6,6 @@ import {
   promptLinkRepositoryName,
 } from "@t3tools/shared/promptLinks";
 import { parseThreadLinkPrompt } from "@t3tools/shared/promptLinksCopy";
-import { useLocation } from "@tanstack/react-router";
 import * as Schema from "effect/Schema";
 import { msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
@@ -21,6 +19,7 @@ import { isHostedStaticApp } from "~/hostedPairing";
 import { useEnvironments } from "~/state/environments";
 
 import { Alert, AlertDescription, AlertTitle } from "../ui/alert";
+import { useRawLocationHref } from "./useRawLocationSearch";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { StandalonePage, StandalonePageHeader } from "../ui/standalone-page";
@@ -103,7 +102,7 @@ function summarize(
 }
 
 export function useHostedPromptLinkLanding(enabled: boolean): ReactNode | null {
-  const href = useLocation({ select: (location) => location.href });
+  const href = useRawLocationHref();
   const { environments, isReady } = useEnvironments();
   const [opener, setOpener] = useLocalStorage(OPENER_STORAGE_KEY, null, Opener);
   const [continued, setContinued] = useState(false);
@@ -188,30 +187,19 @@ function HostedPromptLinkLanding({
         </Alert>
       ) : null}
       {prompt !== null ? (
-        <pre className="mt-5 max-h-72 overflow-auto rounded-lg border border-border bg-background p-3 text-body whitespace-pre-wrap">
+        <pre className="mt-5 max-h-72 overflow-auto rounded-lg border border-border bg-background p-3 text-sm whitespace-pre-wrap">
           {prompt.text}
         </pre>
       ) : null}
       {details.length > 0 ? (
-        <div className="mt-3 text-meta text-muted-foreground">
-          <Tooltip disabled={details.length < 2}>
-            <TooltipTrigger render={<span tabIndex={0} />}>{details[0]}</TooltipTrigger>
-            <TooltipPopup>
-              {details.slice(1).map((detail) => (
-                <span className="block" key={detail}>
-                  {detail}
-                </span>
-              ))}
-            </TooltipPopup>
-          </Tooltip>
-        </div>
+        <p className="mt-3 text-xs text-muted-foreground">{details.join(" · ")}</p>
       ) : null}
       <div className="mt-6 flex flex-wrap gap-2">
         <Button render={<a href={deepLink} />} onClick={() => onChoose("app", remember)}>
           {onPhone ? gt`Open in app` : gt`Open in desktop app`}
         </Button>
         {canContinue ? (
-          <Button variant="secondary" onClick={() => onChoose("browser", remember)}>
+          <Button variant="outline" onClick={() => onChoose("browser", remember)}>
             <T>Continue here</T>
           </Button>
         ) : null}
@@ -219,7 +207,7 @@ function HostedPromptLinkLanding({
           <T>Get T3 Code</T>
         </Button>
       </div>
-      <label className="mt-4 flex items-center gap-2 text-body text-muted-foreground">
+      <label className="mt-4 flex items-center gap-2 text-sm text-muted-foreground">
         <Checkbox checked={remember} onCheckedChange={(checked) => setRemember(checked === true)} />
         <T>Remember my choice</T>
       </label>

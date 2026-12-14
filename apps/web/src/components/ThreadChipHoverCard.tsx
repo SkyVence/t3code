@@ -6,12 +6,12 @@ import { useGT } from "gt-react";
 import { useSupportsMultiplePullRequests } from "~/hooks/useSupportsMultiplePullRequests";
 import type { useProject } from "~/state/entities";
 import { useEnvironmentProviders } from "~/state/environments";
+import { textDirection } from "~/textDirection";
 import { getTriggerDisplayModelName } from "./chat/providerIconUtils";
 import { ProviderInstanceIcon } from "./chat/ProviderInstanceIcon";
 import { ProjectFavicon } from "./ProjectFavicon";
 import { ThreadHoverCard } from "./ThreadHoverCard";
 import { ThreadPullRequestsMiniList } from "./ThreadStatusIndicators";
-import { CardSection } from "./ui/card-section";
 import { MiddleTruncate } from "./ui/middle-truncate";
 
 type ChipProject = NonNullable<ReturnType<typeof useProject>>;
@@ -47,22 +47,25 @@ export function ThreadChipHoverCard(props: {
       title={props.title}
       footer={
         supportsMultiplePullRequests && shell && shell.pullRequests.length > 0 ? (
-          <CardSection divided="top" padding="compact">
-            <div className="pl-0.5 text-meta text-muted-foreground">
-              <ThreadPullRequestsMiniList
-                environmentId={shell.environmentId}
-                projectId={shell.projectId}
-                pullRequests={shell.pullRequests}
-              />
-            </div>
-          </CardSection>
+          <div className="border-t border-border/60 pt-2 pl-0.5 text-xs text-muted-foreground">
+            <ThreadPullRequestsMiniList
+              environmentId={shell.environmentId}
+              projectId={shell.projectId}
+              pullRequests={shell.pullRequests}
+            />
+          </div>
         ) : null
       }
     >
       {props.project ? (
         <div className="flex min-w-0 items-center gap-2">
           <ProjectFavicon project={props.project} className="size-3 shrink-0" />
-          <div className="min-w-0 truncate text-foreground/75">{props.project.title}</div>
+          <div
+            className="min-w-0 truncate text-foreground/75"
+            dir={textDirection(props.project.title)}
+          >
+            {props.project.title}
+          </div>
         </div>
       ) : null}
       {shell?.branch ? (

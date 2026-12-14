@@ -25,6 +25,7 @@ import { epubSource, prepareEpubDocument } from "./epubSource";
 import { EpubNarration } from "./EpubNarration";
 import { EpubMediaDialog } from "./EpubMediaDialog";
 import { Button } from "~/components/ui/button";
+import { hasRightToLeftLetter, textDirection } from "~/textDirection";
 import { previewFailureText } from "./previewFailureMessages";
 
 type Book = Extract<OfficeWorkerResult, { type: "epub" }>;
@@ -84,13 +85,13 @@ function ReadingFrame(props: {
         <EpubNarration cues={props.page.narration} frame={frame} />
       ) : null}
       {media.length > 0 ? (
-        <div className="flex shrink-0 gap-2 overflow-x-auto border-b border-divider px-3 py-1 max-sm:[&_button]:min-h-11 max-sm:[&_button]:min-w-11">
+        <div className="flex shrink-0 gap-2 overflow-x-auto border-b border-border/60 px-3 py-1">
           {media.map((item, index) => (
             <Button
               // oxlint-disable-next-line react/no-array-index-key -- The authored media order is fixed within a chapter.
               key={`${item.localName}:${index}`}
-              variant="secondary"
-              size="sm"
+              variant="outline"
+              size="sm-touch"
               onClick={() => {
                 for (const element of media) element.pause();
                 setOpenMedia(item);
@@ -199,6 +200,7 @@ export default function EpubViewer(props: {
   ].sort((a, b) => a.index - b.index);
   const exact = options.findIndex((option) => option.index === index && option.anchor === anchor);
   const selected = exact < 0 ? options.findIndex((option) => option.index === index) : exact;
+  const title = options[selected]?.title;
   const previous = props.book.chapters.findLastIndex((chapter, i) => i < index && chapter.linear);
   const next = props.book.chapters.findIndex((chapter, i) => i > index && chapter.linear);
   const reader = useRef<HTMLDivElement>(null);
@@ -223,7 +225,7 @@ export default function EpubViewer(props: {
     <div className="flex min-h-0 flex-1 flex-col">
       {props.book.chapters.length > 1 || props.book.contents.length > 1 ? (
         <div
-          className="flex min-h-10 shrink-0 items-center gap-2 border-b border-divider px-3 text-meta max-sm:py-1 max-sm:[&_button]:min-h-11 max-sm:[&_button]:min-w-11"
+          className="flex min-h-10 shrink-0 items-center gap-2 border-b border-border/60 px-3 text-xs max-sm:py-1 max-sm:[&_button]:min-h-11 max-sm:[&_button]:min-w-11"
           dir={props.book.rtl ? "rtl" : "ltr"}
         >
           <FileSurfaceAction
@@ -248,12 +250,26 @@ export default function EpubViewer(props: {
                 aria-label={gt({ context: "noun, book chapter picker" })`Chapter`}
                 size="xs"
               >
-                <SelectValue>{options[selected]?.title ?? chapterLabel(index)}</SelectValue>
+                <SelectValue
+                  dir={title && hasRightToLeftLetter(title) ? textDirection(title) : undefined}
+                >
+                  {title ?? chapterLabel(index)}
+                </SelectValue>
               </SelectTrigger>
               <SelectPopup>
                 {options.map((option, i) => (
-                  <SelectItem key={`${option.index}:${option.anchor ?? ""}`} value={i}>
-                    {option.title}
+                  <SelectItem
+                    key={`${option.index}:${option.anchor ?? ""}`}
+                    value={i}
+                    label={option.title}
+                  >
+                    <span
+                      dir={
+                        hasRightToLeftLetter(option.title) ? textDirection(option.title) : undefined
+                      }
+                    >
+                      {option.title}
+                    </span>
                   </SelectItem>
                 ))}
               </SelectPopup>
@@ -272,12 +288,10 @@ export default function EpubViewer(props: {
           </FileSurfaceAction>
         </div>
       ) : null}
-      <div className="flex min-h-10 shrink-0 flex-wrap items-center gap-1 border-b border-divider px-3 py-1 text-meta text-muted-foreground max-sm:[&_button]:min-h-11 max-sm:[&_button]:min-w-11">
+      <div className="flex min-h-10 shrink-0 flex-wrap items-center gap-1 border-b border-border/60 px-3 py-1 text-xs text-muted-foreground max-sm:[&_button]:min-h-11 max-sm:[&_button]:min-w-11">
         <span className="min-w-0 flex-1 tabular-nums" role="status">
           {gt`Chapter ${{ page: String(index + 1) }} of ${{ count: String(props.book.chapters.length) }}`}
-          {props.sizeBytes ? (
-            <span className="ms-2">{formatAttachmentSize(props.sizeBytes, messages, locale)}</span>
-          ) : null}
+          {props.sizeBytes ? ` · ${formatAttachmentSize(props.sizeBytes, messages, locale)}` : ""}
         </span>
         <FileSurfaceAction
           label={gt`Decrease reading size`}
@@ -323,10 +337,10 @@ export default function EpubViewer(props: {
             role="alert"
             className="flex flex-1 flex-col items-center justify-center gap-1 px-6 text-center"
           >
-            <p className="text-label">
+            <p className="text-sm font-medium">
               <T>No preview for this file</T>
             </p>
-            <p className="max-w-sm text-meta text-muted-foreground">
+            <p className="max-w-sm text-xs text-muted-foreground">
               {previewFailureText(result, messages)}
             </p>
           </div>

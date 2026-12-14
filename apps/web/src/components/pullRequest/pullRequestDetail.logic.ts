@@ -10,11 +10,12 @@ import { GITHUB_ALERT_MARKER } from "@t3tools/shared/markdownGithubAlerts";
 import { expandGithubEmojiAliases } from "@t3tools/client-runtime/pull-request-markdown";
 
 import { markdownHtmlComments, markdownTree } from "~/markdown/wordsHast";
+import { PREVIEW_BLOCK_TAGS } from "./pullRequestMarkdown.logic";
+import { markdownProseDirection, type TextDirection } from "~/textDirection";
 import {
   sourceControlClients,
   type ChangeRequestTerminology,
 } from "@t3tools/client-runtime/source-control-clients";
-import { projectChangeRequestUrl } from "@t3tools/client-runtime/change-request-links";
 import * as Schema from "effect/Schema";
 import type { AsyncResult } from "effect/reactivity";
 import {
@@ -33,6 +34,7 @@ import {
   type PullRequestContextMetadata,
   type PullRequestDetailView,
   type PullRequestMergeability,
+  type PullRequestReaction,
   type PullRequestMergeMethod,
   type PullRequestRef,
   type RepositoryIdentity,
@@ -51,10 +53,12 @@ import {
   visibleThreadPullRequests,
 } from "@t3tools/client-runtime/thread-pull-requests";
 
-import { msg, plural, part } from "gt-react";
+import { msg, select } from "gt-react";
 
 import { m, type MessageResolver } from "~/i18n/messages";
 import { inferReviewCommentFenceLanguage, type ReviewCommentContext } from "~/reviewCommentContext";
+
+import { changeRequestTermKind } from "./changeRequestTerm";
 
 export const PULL_REQUEST_MERGE_METHOD_LABELS: Record<PullRequestMergeMethod, string> = {
   merge: msg("Merge"),
@@ -331,8 +335,8 @@ export function classifyPullRequestChecks(
 export function describePullRequestChecks(
   checks: ReadonlyArray<PullRequestCheck>,
   resolve: MessageResolver = m,
-) {
-  if (checks.length === 0) return [resolve(msg("No checks reported"))];
+): string {
+  if (checks.length === 0) return resolve(msg("No checks reported"));
   const failed = checks.filter(
     (check) => check.status === "failure" || check.status === "cancelled",
   ).length;
@@ -341,19 +345,23 @@ export function describePullRequestChecks(
   const passed = checks.filter((check) => check.status === "success").length;
   const parts: string[] = [];
   const total = checks.length;
-  if (failed > 0) parts.push(resolve(msg`${{ failed }} of ${{ total }} failing`));
+  if (pending > 0) parts.push(resolve(msg`${{ pending }} of ${{ total }} running`));
   if (actionRequired > 0) {
     parts.push(resolve(msg`${{ actionRequired }} of ${{ total }} awaiting action`));
   }
-  if (pending > 0) parts.push(resolve(msg`${{ pending }} of ${{ total }} running`));
-  if (parts.length === 0) {
-    return [
-      passed === total
-        ? resolve(msg("All checks passed"))
-        : resolve(msg`${{ passed }} of ${{ total }} passing`),
-    ];
+  if (failed > 0) {
+    parts.push(
+      parts.length > 0
+        ? resolve(msg`${{ failed }} failed`)
+        : resolve(msg`${{ failed }} of ${{ total }} failing`),
+    );
   }
-  return parts;
+  if (parts.length === 0) {
+    return passed === total
+      ? resolve(msg("All checks passed"))
+      : resolve(msg`${{ passed }} of ${{ total }} passing`);
+  }
+  return parts.join(" · ");
 }
 
 export function groupPullRequestChecks(checks: ReadonlyArray<PullRequestCheck>) {
@@ -468,65 +476,39 @@ export function latestPullRequestReviewOutcomes(
   return [...latest.values()].filter((entry) => entry.outcome !== "dismissed");
 }
 
-export interface PullRequestChangeRequestEntry {
-  /** The review that asked for changes, pinned at the top of the conversation. */
-  readonly comment: PullRequestComment;
-  /** Open threads on lines by the same reviewer, read below the pinned review. */
-  readonly openThreadCount: number;
-  /** When the author asked this reviewer again after the verdict, where the host says. */
-  readonly reRequestedAt: string | null;
+export function resolvePullRequestViewerReview(input: {
+  readonly viewer: string | undefined;
+  readonly author: PullRequestActor | null;
+  readonly state: PullRequestState;
+  readonly isDraft: boolean;
+  readonly canApprove: boolean;
+  readonly outcomes: ReadonlyArray<PullRequestReviewOutcomeEntry>;
+}): "approve" | "approved" | null {
+  if (input.state !== "open" || input.isDraft || !input.canApprove) return null;
+  const viewer = input.viewer?.toLowerCase();
+  // Logins are case-insensitive on every host we support.
+  if (viewer === undefined || input.author?.login.toLowerCase() === viewer) return null;
+  const own = input.outcomes.find((entry) => entry.actor?.login.toLowerCase() === viewer);
+  return own?.outcome === "approved" && !own.stale ? "approved" : "approve";
 }
 
-export interface PullRequestConversationSummary {
-  readonly changeRequests: ReadonlyArray<PullRequestChangeRequestEntry>;
-  /** Unresolved threads on lines, oldest first, the order they were raised in. */
-  readonly openThreads: ReadonlyArray<PullRequestReviewThread>;
-}
-
-/**
- * What the Summary conversation leads with: each reviewer's standing request for changes, and
- * every thread still open on a line. A superseded request is not pinned, because the commits
- * after it may already answer it; it stays in the conversation below like any other review.
- */
-export function pullRequestConversationSummary(
-  detail: Pick<PullRequestDetailView, "comments" | "commits" | "reviewThreads" | "reviewRequests">,
-): PullRequestConversationSummary {
-  const openThreads = detail.reviewThreads
-    .filter((thread) => !thread.isResolved)
-    .toSorted(
-      (left, right) =>
-        instant(left.comments[0]?.createdAt ?? "") - instant(right.comments[0]?.createdAt ?? ""),
-    );
-  const standing = latestPullRequestReviewOutcomes(detail.comments, detail.commits).filter(
-    (entry) => entry.outcome === "changes-requested" && !entry.stale,
-  );
-  const changeRequests = standing.flatMap((entry): PullRequestChangeRequestEntry[] => {
-    const comment = detail.comments.find(
-      (candidate) =>
-        candidate.createdAt === entry.at &&
-        pullRequestReviewOutcome(candidate.reviewState) === "changes-requested" &&
-        (candidate.author?.login ?? `ghost:${candidate.id}`) === entry.key,
-    );
-    if (comment === undefined) return [];
-    const login = entry.actor?.login.toLowerCase() ?? null;
-    const reRequestedAt =
-      login === null
-        ? null
-        : ((detail.reviewRequests ?? [])
-            .filter(
-              (event) =>
-                event.reviewer.login.toLowerCase() === login &&
-                instant(event.createdAt) > instant(entry.at),
-            )
-            .at(-1)?.createdAt ?? null);
-    const openThreadCount =
-      login === null
-        ? 0
-        : openThreads.filter((thread) => thread.comments[0]?.author?.login.toLowerCase() === login)
-            .length;
-    return [{ comment, openThreadCount, reRequestedAt }];
-  });
-  return { changeRequests, openThreads };
+export interface PullRequestTimelineEvent {
+  readonly id: string;
+  readonly at: string;
+  readonly kind: "opened" | "commit" | "comment" | "review" | "merged" | "closed";
+  readonly title: string;
+  readonly body: string | null;
+  readonly markdown: boolean;
+  readonly url: string | null;
+  readonly actor: PullRequestActor | null;
+  readonly commitAuthors: ReadonlyArray<PullRequestActor>;
+  readonly additions: number | null;
+  readonly deletions: number | null;
+  readonly path: string | null;
+  readonly reviewState: string | null;
+  readonly reactions: ReadonlyArray<PullRequestReaction>;
+  readonly comment?: PullRequestComment;
+  readonly thread?: PullRequestTimelineThread;
 }
 
 export interface PullRequestReplyAvailability {
@@ -535,57 +517,71 @@ export interface PullRequestReplyAvailability {
   readonly url: string | null;
 }
 
+export interface PullRequestTimelineThread
+  extends
+    Pick<
+      PullRequestConversationThread,
+      "id" | "path" | "line" | "isResolved" | "isOutdated" | "canResolve"
+    >,
+    PullRequestReplyAvailability {
+  readonly replies: ReadonlyArray<PullRequestTimelineEvent>;
+}
+
+export type PullRequestTimelineRow =
+  | { readonly kind: "event"; readonly event: PullRequestTimelineEvent }
+  | { readonly kind: "comments"; readonly events: ReadonlyArray<PullRequestTimelineEvent> };
+
+export function groupPullRequestTimelineConversations(
+  events: ReadonlyArray<PullRequestTimelineEvent>,
+): ReadonlyArray<PullRequestTimelineRow> {
+  const rows: PullRequestTimelineRow[] = [];
+  for (const event of events) {
+    if (
+      (event.kind === "comment" || event.kind === "review") &&
+      event.thread === undefined &&
+      pullRequestReviewOutcome(event.reviewState) === null
+    ) {
+      const last = rows.at(-1);
+      if (last?.kind === "comments") {
+        rows[rows.length - 1] = { kind: "comments", events: [...last.events, event] };
+      } else {
+        rows.push({ kind: "comments", events: [event] });
+      }
+    } else {
+      rows.push({ kind: "event", event });
+    }
+  }
+  return rows;
+}
+
+/** Drops surrounding blank lines but keeps leading spaces: four of them open an indented code block on the host. */
+export function trimCommentBody(body: string): string {
+  return body.replace(/^\s*\n/u, "").trimEnd();
+}
+
 /** Marker-only bodies are empty; otherwise retain text, including fenced HTML comments. */
 export function visibleBody(body: string): string | null {
-  return body.replace(/<!--[\s\S]*?-->/gu, "").trim().length === 0 ? null : body.trim();
+  return body.replace(/<!--[\s\S]*?-->/gu, "").trim().length === 0 ? null : trimCommentBody(body);
 }
 
-export interface PullRequestThreadPathParts {
-  readonly dir: string;
-  readonly fileHead: string;
-  readonly fileTail: string;
-  readonly lineSuffix: string;
-}
-
-/**
- * Split a thread file path into directory, middle-truncatable filename parts, and line suffix
- * so narrow rows drop the directory first and elide the filename middle while keeping `:line`.
- */
-export function splitPullRequestThreadPath(
-  path: string,
-  line: number | null | undefined,
-): PullRequestThreadPathParts {
-  const slash = path.lastIndexOf("/");
-  const dir = slash < 0 ? "" : path.slice(0, slash + 1);
-  const file = slash < 0 ? path : path.slice(slash + 1);
-  const lineSuffix = line ? `:${line}` : "";
-  if (file.length <= 8) {
-    return { dir, fileHead: file, fileTail: "", lineSuffix };
-  }
-  const dot = file.lastIndexOf(".");
-  const extLength = dot > 0 ? file.length - dot : 0;
-  const tailLength = Math.min(Math.max(extLength + 3, 6), Math.floor(file.length / 2));
-  const splitAt = file.length - tailLength;
+function commentTimelineEvent(comment: PullRequestComment): PullRequestTimelineEvent {
   return {
-    dir,
-    fileHead: file.slice(0, splitAt),
-    fileTail: file.slice(splitAt),
-    lineSuffix,
+    comment,
+    id: comment.id,
+    at: comment.createdAt,
+    kind: comment.kind === "review" ? "review" : "comment",
+    title: comment.kind === "review" ? "reviewed" : "commented",
+    body: visibleBody(comment.body),
+    markdown: true,
+    url: comment.url,
+    actor: comment.author,
+    commitAuthors: [],
+    additions: null,
+    deletions: null,
+    path: comment.path,
+    reviewState: comment.reviewState,
+    reactions: comment.reactions ?? [],
   };
-}
-
-/** A body flattened to one plain line, for the quiet peek under a collapsed entry. */
-export function pullRequestBodyPreview(body: string): string {
-  return body
-    .replace(/<!--[\s\S]*?-->/gu, "")
-    .replace(/<details\b[^>]*>[\s\S]*?<\/details>/giu, " ")
-    .replace(/<\/?[a-z][^>]*>/giu, " ")
-    .replace(/^\s*>?\s*\[!\w+\]\s*$/gmu, "")
-    .replace(/!?(\[([^\]]+)\])\([^)]*\)/gu, "$2")
-    .replace(/^[\s>#*-]+/gmu, "")
-    .replace(/[*`]/gu, "")
-    .replace(/\s+/g, " ")
-    .trim();
 }
 
 export type PullRequestConversationItem =
@@ -705,226 +701,6 @@ export function pagePullRequestConversationItems(
   return { shown, hidden: items.length - shown.length };
 }
 
-export function isPullRequestThreadOutdatedBotOnly(
-  item: Extract<PullRequestConversationItem, { readonly kind: "thread" }>,
-): boolean {
-  return (
-    item.thread.isOutdated &&
-    !item.thread.isResolved &&
-    pullRequestConversationItemComments(item).every((comment) => comment.author?.isBot === true)
-  );
-}
-
-/** Review URLs that own at least one open, non-quiet thread so their review row stays visible. */
-export function pullRequestOpenThreadReviewUrls(
-  threads: ReadonlyArray<PullRequestConversationThread>,
-): ReadonlySet<string> {
-  const urls = new Set<string>();
-  for (const thread of threads) {
-    if (thread.isResolved) continue;
-    if (thread.isOutdated && thread.comments.every((comment) => comment.author?.isBot === true)) {
-      continue;
-    }
-    for (const comment of thread.comments) {
-      if (comment.reviewUrl) urls.add(comment.reviewUrl);
-    }
-  }
-  return urls;
-}
-
-/**
- * Whether a conversation entry needs nobody's attention and should fold into a quiet run:
- * resolved or dismissed threads, bot-only outdated threads, dismissed reviews, bot approvals,
- * bot summary comments, and bot reviews with no open thread. Human comments and reviews stay out.
- */
-export function isPullRequestConversationItemQuiet(
-  item: PullRequestConversationItem,
-  openThreadReviewUrls: ReadonlySet<string>,
-): boolean {
-  if (item.kind === "thread") {
-    return (
-      isPullRequestCommentFinished(item.root, item.thread) ||
-      isPullRequestThreadOutdatedBotOnly(item)
-    );
-  }
-  const outcome = pullRequestReviewOutcome(item.comment.reviewState);
-  if (outcome === "dismissed") return true;
-  if (item.comment.author?.isBot !== true) return false;
-  if (
-    item.comment.kind === "review" &&
-    outcome !== "approved" &&
-    item.comment.url !== null &&
-    openThreadReviewUrls.has(item.comment.url)
-  ) {
-    return false;
-  }
-  return true;
-}
-
-type PullRequestConversationFoldKind =
-  | "resolved"
-  | "dismissed"
-  | "resolved-or-dismissed"
-  | "automatic"
-  | "mixed";
-
-interface PullRequestConversationFoldSummary {
-  readonly count: number;
-  readonly kind: PullRequestConversationFoldKind;
-  readonly authors: ReadonlyArray<string>;
-}
-
-/** Split talk items into primary conversations and quiet entries folded at the end of the list. */
-export function partitionPullRequestConversationItems(
-  items: ReadonlyArray<PullRequestConversationItem>,
-  isQuiet: (item: PullRequestConversationItem) => boolean,
-): {
-  readonly primary: ReadonlyArray<PullRequestConversationItem>;
-  readonly quiet: ReadonlyArray<PullRequestConversationItem>;
-} {
-  const primary: PullRequestConversationItem[] = [];
-  const quiet: PullRequestConversationItem[] = [];
-  for (const item of items) {
-    if (isQuiet(item)) quiet.push(item);
-    else primary.push(item);
-  }
-  return { primary, quiet };
-}
-
-export function summarizePullRequestConversationFold(
-  items: ReadonlyArray<PullRequestConversationItem>,
-): PullRequestConversationFoldSummary {
-  let hasResolved = false;
-  let hasDismissed = false;
-  let hasAutomatic = false;
-  const authors: string[] = [];
-  const seenAuthors = new Set<string>();
-  for (const entry of items) {
-    if (entry.kind === "thread") {
-      hasResolved = true;
-      const login = entry.root.author?.login;
-      if (login && !seenAuthors.has(login)) {
-        seenAuthors.add(login);
-        authors.push(login);
-      }
-    } else {
-      const outcome = pullRequestReviewOutcome(entry.comment.reviewState);
-      if (outcome === "dismissed") hasDismissed = true;
-      else if (entry.comment.author?.isBot === true) hasAutomatic = true;
-      const login = entry.comment.author?.login;
-      if (login && !seenAuthors.has(login)) {
-        seenAuthors.add(login);
-        authors.push(login);
-      }
-    }
-  }
-  const kind: PullRequestConversationFoldKind =
-    hasAutomatic && (hasResolved || hasDismissed)
-      ? "mixed"
-      : hasAutomatic
-        ? "automatic"
-        : hasResolved && hasDismissed
-          ? "resolved-or-dismissed"
-          : hasDismissed
-            ? "dismissed"
-            : "resolved";
-  return { count: items.length, kind, authors };
-}
-
-export function formatPullRequestConversationFoldLabel(
-  summary: PullRequestConversationFoldSummary,
-  resolve: MessageResolver = m,
-): string {
-  switch (summary.kind) {
-    case "resolved":
-      return resolve(
-        msg`${plural(
-          { count: summary.count },
-          {
-            one: "1 resolved thread",
-            other: part`${{ count: summary.count }} resolved threads`,
-          },
-        )}`,
-      );
-    case "dismissed":
-      return resolve(
-        msg`${plural(
-          { count: summary.count },
-          {
-            one: "1 dismissed review",
-            other: part`${{ count: summary.count }} dismissed reviews`,
-          },
-        )}`,
-      );
-    case "resolved-or-dismissed":
-      return resolve(
-        msg`${plural(
-          { count: summary.count },
-          {
-            one: "1 resolved or dismissed",
-            other: part`${{ count: summary.count }} resolved or dismissed`,
-          },
-        )}`,
-      );
-    case "automatic":
-      return resolve(
-        msg`${plural(
-          { count: summary.count },
-          {
-            one: "1 automatic",
-            other: part`${{ count: summary.count }} automatic`,
-          },
-        )}`,
-      );
-    case "mixed":
-      return resolve(
-        msg`${plural(
-          { count: summary.count },
-          {
-            one: "1 resolved or automatic",
-            other: part`${{ count: summary.count }} resolved or automatic`,
-          },
-        )}`,
-      );
-  }
-}
-
-/** One entry on the timeline rail: pushes, checks and reviews, never the conversation. */
-export type PullRequestRailEntry =
-  | {
-      readonly kind: "opened" | "merged" | "closed";
-      readonly id: string;
-      readonly at: string;
-      readonly actor: PullRequestActor | null;
-    }
-  | {
-      readonly kind: "commit";
-      readonly id: string;
-      readonly at: string;
-      readonly commit: PullRequestCommit;
-    }
-  | {
-      readonly kind: "review-request";
-      readonly id: string;
-      readonly at: string;
-      readonly actor: PullRequestActor | null;
-      readonly reviewers: ReadonlyArray<PullRequestActor>;
-      /** Every reviewer named had already reviewed, so this asks them to look again. */
-      readonly again: boolean;
-    }
-  | {
-      readonly kind: "review";
-      readonly id: string;
-      readonly at: string;
-      readonly comment: PullRequestComment;
-      readonly outcome: PullRequestReviewOutcome;
-      /** The line threads this review opened, so the rail can point at them. */
-      readonly threads: ReadonlyArray<PullRequestReviewThread>;
-    };
-
-/** Line comments are drafted before the review is submitted, so they may predate it a little. */
-const REVIEW_THREAD_WINDOW_MS = 60_000;
-
 /**
  * A body as it reads, for text sent to the agent under a length bound. A bot's HTML-comment
  * bookkeeping would otherwise use up the bound before the remark got any of it. Comments in code
@@ -953,8 +729,8 @@ function readableBody(raw: string): string | null {
 }
 
 /**
- * The Timeline tab's rail, newest first: the pull request's lifecycle, each push, each time a
- * review was asked for, and each verdict. Plain comments are read in the Summary conversation.
+ * Merged wins over closed: GitHub sets both timestamps on a merge, and reporting "closed" for a
+ * merged pull request would misstate what happened.
  */
 export type PullRequestLinkSubject =
   | {
@@ -963,27 +739,56 @@ export type PullRequestLinkSubject =
       readonly createdAt: string;
       readonly reviewState: string | null;
       readonly excerpt: string | null;
+      /** Read from the body without its code, as the comment itself is laid out. */
+      readonly direction: TextDirection | undefined;
     }
   | { readonly kind: "commit"; readonly commit: PullRequestCommit };
 
 const LINK_EXCERPT_LENGTH = 280;
 
-/** The words of a markdown body, without markup, HTML or images, for a short preview. */
-function markdownExcerpt(body: string, githubEmoji: boolean): string | null {
+/** The words of a markdown body, without markup, HTML tags or images, for a short preview. */
+function markdownExcerpt(
+  body: string,
+  githubEmoji: boolean,
+): { readonly excerpt: string | null; readonly direction: TextDirection | undefined } {
   const words: string[] = [];
-  const visit = (node: Nodes, inCode = false) => {
-    if (node.type === "text") {
-      words.push(githubEmoji && !inCode ? expandGithubEmojiAliases(node.value) : node.value);
+  // The same words with inline code masked to non-letters of equal length, so the direction is
+  // read from the prose the excerpt shows and cut off where the excerpt is.
+  const prose: string[] = [];
+  // Raw HTML stays in the tree, so a `<br>`, `<img>` or block tag between words still parts them.
+  // A loop, not recursion: raw HTML can nest deeper than the call stack. A string is a separator.
+  const pending: Array<{ node: Nodes; inCode: boolean } | string> = [
+    { node: markdownTree(body), inCode: false },
+  ];
+  for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
+    if (typeof next === "string") {
+      words.push(next);
+      prose.push(next);
+      continue;
     }
-    if (node.type === "element" && (node.tagName === "br" || node.tagName === "img"))
+    const { node, inCode } = next;
+    if (node.type === "text") {
+      if (inCode) {
+        words.push(node.value);
+        prose.push(node.value.replace(/\S/g, "·"));
+      } else {
+        const value = githubEmoji ? expandGithubEmojiAliases(node.value) : node.value;
+        words.push(value);
+        prose.push(value);
+      }
+    }
+    const block = node.type === "element" && PREVIEW_BLOCK_TAGS.has(node.tagName);
+    if (block || (node.type === "element" && node.tagName === "img")) {
       words.push(" ");
-    if (node.type === "element" && node.tagName === "pre") return;
+      prose.push(" ");
+    }
+    if (node.type === "element" && node.tagName === "pre") continue;
     // Footnote markers and the footnote list are not part of the comment's prose.
     if (
       node.type === "element" &&
       (node.properties.dataFootnotes !== undefined || node.properties.dataFootnoteRef !== undefined)
     )
-      return;
+      continue;
     if (node.type === "element" && node.tagName === "blockquote") {
       const paragraph = node.children.find((child) => child.type === "element");
       const first = paragraph?.tagName === "p" ? paragraph.children[0] : undefined;
@@ -995,17 +800,27 @@ function markdownExcerpt(body: string, githubEmoji: boolean): string | null {
       }
     }
     const code = inCode || (node.type === "element" && node.tagName === "code");
-    if ("children" in node) for (const child of node.children) visit(child, code);
-  };
-  visit(markdownTree(body, { skipHtml: true }));
+    if (block) pending.push(" ");
+    if ("children" in node) {
+      for (let index = node.children.length - 1; index >= 0; index--) {
+        pending.push({ node: node.children[index]!, inCode: code });
+      }
+    }
+  }
   const text = words.join("").replace(/\s+/gu, " ").trim();
-  if (text === "") return null;
-  if (text.length <= LINK_EXCERPT_LENGTH) return text;
+  const shown = prose.join("").replace(/\s+/gu, " ").trim();
+  if (text === "") return { excerpt: null, direction: undefined };
+  if (text.length <= LINK_EXCERPT_LENGTH) {
+    return { excerpt: text, direction: markdownProseDirection(shown) };
+  }
   let end = LINK_EXCERPT_LENGTH - 1;
   // Never end on a lone high surrogate.
   const last = text.charCodeAt(end - 1);
   if (last >= 0xd800 && last <= 0xdbff) end -= 1;
-  return `${text.slice(0, end).trimEnd()}…`;
+  return {
+    excerpt: `${text.slice(0, end).trimEnd()}…`,
+    direction: markdownProseDirection(shown.slice(0, end)),
+  };
 }
 
 /** The comment or commit a pull request link names, for its hover card; null for the PR itself. */
@@ -1039,100 +854,152 @@ export function pullRequestLinkSubject(
     createdAt: found.createdAt,
     reviewState: comment?.reviewState ?? null,
     // The comment renders GitHub's emoji shortcodes, so its excerpt does too.
-    excerpt: markdownExcerpt(
+    ...markdownExcerpt(
       found.body,
       sourceControlClients.parseChangeRequestUrl(url)?.definition.kind === "github",
     ),
   };
 }
 
-export function buildPullRequestRail(
+/** Whether a link anchor names this event or a reply in its review thread. */
+export function pullRequestTimelineEventMatches(
+  event: PullRequestTimelineEvent,
+  anchor: string,
+): boolean {
+  return [event, ...(event.thread?.replies ?? [])].some((item) =>
+    pullRequestAnchorMatchesUrl(anchor, item.url),
+  );
+}
+
+export function buildPullRequestTimeline(
   detail: Pick<
     PullRequestDetailView,
-    | "createdAt"
-    | "author"
-    | "commits"
-    | "comments"
-    | "reviewThreads"
-    | "reviewRequests"
-    | "mergedAt"
-    | "closedAt"
-  >,
-): ReadonlyArray<PullRequestRailEntry> {
-  const verdicts = detail.comments
-    .flatMap((comment) => {
-      const outcome = pullRequestReviewOutcome(comment.reviewState);
-      return outcome === null ? [] : [{ comment, outcome }];
-    })
-    .toSorted((left, right) => instant(left.comment.createdAt) - instant(right.comment.createdAt));
-  const loginOf = (actor: PullRequestActor | null | undefined) =>
-    actor?.login.toLowerCase() ?? null;
-  const reviews = verdicts.map(({ comment, outcome }, index): PullRequestRailEntry => {
-    const login = loginOf(comment.author);
-    const previous = verdicts
-      .slice(0, index)
-      .findLast((entry) => loginOf(entry.comment.author) === login);
-    const from = previous
-      ? instant(previous.comment.createdAt) + REVIEW_THREAD_WINDOW_MS
-      : Number.NEGATIVE_INFINITY;
-    const to = instant(comment.createdAt) + REVIEW_THREAD_WINDOW_MS;
-    const threads =
-      login === null
-        ? []
-        : detail.reviewThreads.filter((thread) => {
-            const first = thread.comments[0];
-            if (first === undefined || loginOf(first.author) !== login) return false;
-            const at = instant(first.createdAt);
-            return at > from && at <= to;
-          });
-    return { kind: "review", id: comment.id, at: comment.createdAt, comment, outcome, threads };
-  });
-  // One row per press: a request for several reviewers at once lands as several events that share
-  // who asked and when.
-  const requests: PullRequestRailEntry[] = [];
-  for (const event of detail.reviewRequests ?? []) {
-    const last = requests.at(-1);
-    const reviewedBefore = verdicts.some(
-      (entry) =>
-        loginOf(entry.comment.author) === loginOf(event.reviewer) &&
-        instant(entry.comment.createdAt) < instant(event.createdAt),
-    );
-    if (
-      last?.kind === "review-request" &&
-      loginOf(last.actor) === loginOf(event.actor) &&
-      Math.abs(instant(last.at) - instant(event.createdAt)) < 5_000
-    ) {
-      requests[requests.length - 1] = {
-        ...last,
-        reviewers: [...last.reviewers, event.reviewer],
-        again: last.again && reviewedBefore,
-      };
-      continue;
-    }
-    requests.push({
-      kind: "review-request",
-      id: `request:${event.createdAt}:${event.reviewer.login}`,
-      at: event.createdAt,
-      actor: event.actor,
-      reviewers: [event.reviewer],
-      again: reviewedBefore,
-    });
-  }
+    "provider" | "createdAt" | "author" | "commits" | "comments" | "mergedAt" | "closedAt"
+  > &
+    Partial<Pick<PullRequestDetailView, "reviewThreads" | "overviewThreads">>,
+  resolve: MessageResolver = m,
+): ReadonlyArray<PullRequestTimelineEvent> {
+  const term = changeRequestTermKind(sourceControlClients.get(detail.provider).changeRequest);
   return [
-    { kind: "opened" as const, id: "created", at: detail.createdAt, actor: detail.author },
-    ...detail.commits.map((commit): PullRequestRailEntry => ({
-      kind: "commit",
+    {
+      id: "created",
+      at: detail.createdAt,
+      kind: "opened" as const,
+      title: resolve(
+        msg`opened this ${select(
+          { term },
+          {
+            mr: "merge request",
+            cr: "change request",
+            other: "pull request",
+          },
+        )}`,
+      ),
+      body: null,
+      markdown: false,
+      url: null,
+      actor: detail.author,
+      commitAuthors: [],
+      additions: null,
+      deletions: null,
+      path: null,
+      reviewState: null,
+      reactions: [],
+    },
+    ...detail.commits.map((commit) => ({
       id: commit.oid,
       at: commit.committedDate,
-      commit,
+      kind: "commit" as const,
+      title: resolve(msg`Commit ${{ sha: commit.oid.slice(0, 7) }}`),
+      body: commit.messageHeadline || null,
+      markdown: false,
+      url: null,
+      actor: commit.authors?.[0] ?? null,
+      commitAuthors: commit.authors ?? [],
+      additions: commit.additions ?? null,
+      deletions: commit.deletions ?? null,
+      path: null,
+      reviewState: null,
+      reactions: [],
     })),
-    ...requests,
-    ...reviews,
+    ...pullRequestConversationItems(detail.comments, [
+      ...(detail.reviewThreads ?? []),
+      ...(detail.overviewThreads ?? []),
+    ]).map((item) => {
+      if (item.kind === "comment") return commentTimelineEvent(item.comment);
+      return {
+        ...commentTimelineEvent(item.root),
+        thread: {
+          id: item.thread.id,
+          ...(item.thread.canResolve === undefined ? {} : { canResolve: item.thread.canResolve }),
+          path: item.thread.path,
+          line: item.thread.line,
+          isResolved: item.thread.isResolved,
+          isOutdated: item.thread.isOutdated,
+          replies: item.replies.map(commentTimelineEvent),
+          moreReplies: item.moreReplies,
+          hasMoreReplies: item.hasMoreReplies,
+          url: item.url,
+        },
+      };
+    }),
     ...(detail.mergedAt
-      ? [{ kind: "merged" as const, id: "merged", at: detail.mergedAt, actor: null }]
+      ? [
+          {
+            id: "merged",
+            at: detail.mergedAt,
+            kind: "merged" as const,
+            title: resolve(
+              msg`${select(
+                { term },
+                {
+                  mr: "Merge request",
+                  cr: "Change request",
+                  other: "Pull request",
+                },
+              )} merged`,
+            ),
+            body: null,
+            markdown: false,
+            url: null,
+            actor: null,
+            commitAuthors: [],
+            additions: null,
+            deletions: null,
+            path: null,
+            reviewState: null,
+            reactions: [],
+          },
+        ]
       : []),
     ...(detail.closedAt && !detail.mergedAt
-      ? [{ kind: "closed" as const, id: "closed", at: detail.closedAt, actor: null }]
+      ? [
+          {
+            id: "closed",
+            at: detail.closedAt,
+            kind: "closed" as const,
+            title: resolve(
+              msg`${select(
+                { term },
+                {
+                  mr: "Merge request",
+                  cr: "Change request",
+                  other: "Pull request",
+                },
+              )} closed`,
+            ),
+            body: null,
+            markdown: false,
+            url: null,
+            actor: null,
+            commitAuthors: [],
+            additions: null,
+            deletions: null,
+            path: null,
+            reviewState: null,
+            reactions: [],
+          },
+        ]
       : []),
   ].toSorted((left, right) => (instant(right.at) || 0) - (instant(left.at) || 0));
 }
@@ -1874,36 +1741,6 @@ export function resolvePullRequestReferenceHost(
   if (reference.host !== undefined || !identity?.provider) return reference;
   const host = sourceControlClients.get(identity.provider).checkoutChangeRequestHost(identity);
   return host === null ? reference : { ...reference, host };
-}
-
-/**
- * The provider that serves a reference and its page there. A reference naming another host than
- * the project's (a TanStack Source PR in a GitHub checkout) belongs to that host, not the project.
- */
-export function pullRequestReferenceHostTarget(
-  reference: PullRequestRef,
-  identity: RepositoryIdentity | null | undefined,
-): { readonly provider: SourceControlProviderKind | undefined; readonly url: string | null } {
-  // Only another forge's own public host is foreign: a self-hosted project host has no public
-  // definition, and stays the project's.
-  const definition =
-    reference.host === undefined
-      ? undefined
-      : sourceControlClients.findByPublicHost(reference.host);
-  if (reference.host === undefined || !definition || definition.kind === identity?.provider) {
-    return {
-      provider: identity?.provider,
-      url: projectChangeRequestUrl(identity, reference.repository, reference.number),
-    };
-  }
-  return {
-    provider: definition.kind,
-    url: definition.changeRequestUrl({
-      host: reference.host,
-      repository: reference.repository,
-      number: reference.number,
-    }),
-  };
 }
 
 interface PullRequestDetailSnapshotRef {

@@ -9,11 +9,11 @@ import {
 import { AuthClientPresentationMetadata, ServerAuthDescriptor } from "./auth.ts";
 import {
   ForwardCompatibleArray,
-  ForwardCompatibleOptional,
   IsoDateTime,
   NonNegativeInt,
   PositiveInt,
   ProjectId,
+  ProviderThreadId,
   ThreadId,
   TrimmedNonEmptyString,
 } from "./baseSchemas.ts";
@@ -36,7 +36,6 @@ import {
 } from "./providerUsageLimits.ts";
 import { UsageLimitSourceId } from "./usageLimitSourceId.ts";
 import {
-  LayoutSettings,
   ServerSettings,
   ServerSettingsFullWire,
   ServerSettingsWirePatch,
@@ -102,6 +101,7 @@ export const ServerProviderModel = Schema.Struct({
   // False when the provider can run this model in sessions but not for
   // application text generation. Absent means supported.
   supportsTextGeneration: Schema.optional(Schema.Boolean),
+  supportsAudioInput: Schema.optional(Schema.Boolean),
   capabilities: Schema.NullOr(ModelCapabilities),
 });
 export type ServerProviderModel = typeof ServerProviderModel.Type;
@@ -269,7 +269,20 @@ export const ServerProviderUpdateState = Schema.Struct({
 });
 export type ServerProviderUpdateState = typeof ServerProviderUpdateState.Type;
 
+export const McpStartupFailure = Schema.Struct({
+  name: Schema.String,
+  canDisable: Schema.Boolean,
+  definedBy: Schema.Literals(["agent", "settings", "project"]),
+  projectId: Schema.NullOr(ProjectId),
+  // An agent's OAuth flow needs the session that reported the failure.
+  signIn: Schema.optionalKey(
+    Schema.Struct({ threadId: ThreadId, providerThreadId: ProviderThreadId }),
+  ),
+});
+export type McpStartupFailure = typeof McpStartupFailure.Type;
+
 export const ServerProvider = Schema.Struct({
+  mcpStartupFailures: Schema.optionalKey(Schema.Array(McpStartupFailure)),
   // Only instanceId is stable enough for provider routing.
   instanceId: ProviderInstanceId,
   driver: ProviderDriverKind,
@@ -284,6 +297,8 @@ export const ServerProvider = Schema.Struct({
   supportedRuntimeModes: Schema.optional(ForwardCompatibleArray(RuntimeMode)),
   supportsConversationRollback: Schema.optional(Schema.Boolean),
   supportsTextGeneration: Schema.optional(Schema.Boolean),
+  /** Its text generation can read a checkout, which review guides need. */
+  investigatesCheckout: Schema.optional(Schema.Boolean),
   setup: Schema.optional(
     Schema.Struct({
       canAuthenticate: Schema.Boolean,
@@ -1100,11 +1115,7 @@ export const ServerConfig = Schema.Struct({
   /** Hints only; verify each address answers as this environment. */
   directEndpoints: Schema.optionalKey(ForwardCompatibleArray(ServerDirectEndpoint)),
   observability: ServerObservability,
-  // Read-only migration source: an older server's settings, with a newer layout tolerated.
-  settings: ServerSettingsFullWire.mapFields((fields) => ({
-    ...fields,
-    layout: ForwardCompatibleOptional(LayoutSettings),
-  })),
+  settings: ServerSettingsFullWire,
   /** Present when an administrator's policy file manages this environment. */
   managedPolicy: Schema.optionalKey(ManagedPolicySummary),
   shellResumeCompletionMarker: Schema.optionalKey(Schema.Boolean),
@@ -1149,11 +1160,6 @@ export const ServerConfig = Schema.Struct({
    * subscription's first snapshot is fresh; later snapshots may repeat it.
    */
   serverTime: Schema.optionalKey(IsoDateTime),
-  /**
-   * The server user's home folder, where surfaces opened without a project
-   * (a terminal, the file browser) work. Absent on servers that predate it.
-   */
-  homeDirectory: Schema.optionalKey(TrimmedNonEmptyString),
   /**
    * Never sent in a config snapshot: the theme stream emits the current set
    * before any change, so a snapshot carrying it too would hand every

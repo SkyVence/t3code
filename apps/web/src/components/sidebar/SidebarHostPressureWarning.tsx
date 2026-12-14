@@ -5,6 +5,7 @@ import {
   type HostPressureHide,
   HostPressureDismissals,
   hideHostPressure,
+  macOSMemoryMessage,
   shownHostPressureKinds,
 } from "@t3tools/client-runtime/host-pressure-dismissals";
 import {
@@ -16,15 +17,15 @@ import {
   hostPressureRanking,
 } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
-import { T, useGT, plural, part } from "gt-react";
+import { T, useGT, useMessages, plural, part } from "gt-react";
 import { CalendarClockIcon, CircleCheckIcon, ClockIcon, TriangleAlertIcon } from "lucide-react";
 import { memo, useId } from "react";
 
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { formatBytes } from "../../lib/formatBytes";
-import { useHostPressures, useServerConfigs, useThreadShell } from "../../state/entities";
-import { environmentPresentations } from "../../state/presentation";
+import { useServerConfigs, useThreadShell } from "../../state/entities";
+import { environmentHostPressureAtom, environmentPresentations } from "../../state/presentation";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { useForceStopThread } from "../chat/useForceStopThread";
 import { Button, InlineButton } from "../ui/button";
@@ -37,24 +38,23 @@ type Strained = {
   readonly environmentId: EnvironmentId;
   readonly label: string;
   readonly pressure: HostPressure;
-  /** Severe kinds this device has not hidden, most actionable first. */
+  /** Visible warnings, most actionable first. */
   readonly kinds: ReadonlyArray<HostPressureKind>;
 };
 
 const DISMISSALS_KEY = "t3code:host-pressure-dismissals";
 
-/** Only severe pressure earns a warning: a machine that is merely busy is working as intended. */
 export const SidebarHostPressureWarning = memo(function SidebarHostPressureWarning() {
   const gt = useGT();
   const dismissLabelId = useId();
   const configs = useServerConfigs();
-  const hostPressures = useHostPressures();
+  const pressures = useAtomValue(environmentHostPressureAtom);
   const presentations = useAtomValue(environmentPresentations.presentationsAtom);
   const [dismissals, setDismissals] = useLocalStorage(DISMISSALS_KEY, [], HostPressureDismissals);
   // A timed hide ends on the minute it is due.
   const now = Date.parse(`${useNowMinute()}:00Z`);
   const strained = [...configs].flatMap(([environmentId, config]): ReadonlyArray<Strained> => {
-    const pressure = hostPressures.get(environmentId);
+    const pressure = pressures.get(environmentId);
     // A disconnected machine's last sample is stale, not a current warning.
     const connected = presentations.get(environmentId)?.connection.phase === "connected";
     if (!connected || pressure === undefined) return [];
@@ -73,7 +73,7 @@ export const SidebarHostPressureWarning = memo(function SidebarHostPressureWarni
     setDismissals((current) => hideHostPressure(current, strained, choice, Date.now()));
   const canHideUntilClear = canHideHostPressureUntilClear(strained);
   return (
-    <SidebarMenuItem data-sidebar-footer-trailing="" className="ml-auto shrink-0">
+    <SidebarMenuItem className="ms-auto shrink-0 [[data-sidebar-update]+&]:ms-0 @max-[14.5rem]:[[data-sidebar-update]+&]:-ms-0.5">
       <Popover>
         <SharedTooltipTrigger
           render={
@@ -110,41 +110,31 @@ export const SidebarHostPressureWarning = memo(function SidebarHostPressureWarni
           <div
             role="group"
             aria-labelledby={dismissLabelId}
-            className="mt-3 border-t border-divider pt-2"
+            className="mt-3 border-t border-border/60 pt-2"
           >
-            <p id={dismissLabelId} className="text-meta text-muted-foreground">
+            <p id={dismissLabelId} className="text-xs text-muted-foreground">
               <T>Dismiss notice</T>
             </p>
-            {/* Menu-like ghost rows whose hover fill reaches into the popover's padding. */}
             <div className="-mx-2 mt-1 flex flex-col">
               {canHideUntilClear ? (
-                <Button
-                  variant="ghost"
-                  size="compact"
-                  className="w-full justify-start"
-                  onClick={() => hide("untilClear")}
-                >
+                <Button variant="ghost" size="compact" onClick={() => hide("untilClear")}>
                   <CircleCheckIcon />
-                  <T>Until it clears</T>
+                  <span className="me-auto">
+                    <T>Until it clears</T>
+                  </span>
                 </Button>
               ) : null}
-              <Button
-                variant="ghost"
-                size="compact"
-                className="w-full justify-start"
-                onClick={() => hide("hour")}
-              >
+              <Button variant="ghost" size="compact" onClick={() => hide("hour")}>
                 <ClockIcon />
-                <T>For 1 hour</T>
+                <span className="me-auto">
+                  <T>For 1 hour</T>
+                </span>
               </Button>
-              <Button
-                variant="ghost"
-                size="compact"
-                className="w-full justify-start"
-                onClick={() => hide("tomorrow")}
-              >
+              <Button variant="ghost" size="compact" onClick={() => hide("tomorrow")}>
                 <CalendarClockIcon />
-                <T>Until tomorrow</T>
+                <span className="me-auto">
+                  <T>Until tomorrow</T>
+                </span>
               </Button>
             </div>
           </div>
@@ -209,13 +199,18 @@ function KindExplanations(props: {
   readonly machineName: string | null;
 }) {
   const gt = useGT();
+  const m = useMessages();
   return props.kinds.map((kind, index) => (
     <div key={kind} className={index === 0 ? undefined : "mt-3"}>
       {startsTitleGroup(props.kinds, index) ? (
-        <PopoverTitle>{kindTitle(gt, kind, props.machineName)}</PopoverTitle>
+        <PopoverTitle>
+          <span className="wrap-anywhere">{kindTitle(gt, kind, props.machineName)}</span>
+        </PopoverTitle>
       ) : null}
-      <p className="mt-1 max-w-64 text-caption text-muted-foreground">
-        {kindExplanation(gt, kind, props.pressure)}
+      <p className="mt-1 max-w-64 text-2xs text-muted-foreground">
+        {kind === "memory" && props.pressure?.macOSMemory
+          ? m(macOSMemoryMessage(props.pressure.macOSMemory, formatBytes))
+          : kindExplanation(gt, kind, props.pressure)}
       </p>
     </div>
   ));
@@ -224,6 +219,7 @@ function KindExplanations(props: {
 /** Each problem is explained once; each machine then lists its own problems and agents. */
 function MachinesDetails(props: { readonly strained: ReadonlyArray<Strained> }) {
   const gt = useGT();
+  const m = useMessages();
   const kinds = HOST_PRESSURE_KINDS.filter((kind) =>
     props.strained.some((entry) => entry.kinds.includes(kind)),
   );
@@ -231,14 +227,17 @@ function MachinesDetails(props: { readonly strained: ReadonlyArray<Strained> }) 
     <>
       <KindExplanations kinds={kinds} pressure={null} machineName={null} />
       {props.strained.map((entry) => (
-        <section key={entry.environmentId} className="mt-3 border-t border-divider pt-2">
-          <p className="truncate text-meta">{entry.label}</p>
+        <section key={entry.environmentId} className="mt-3 border-t border-border/60 pt-2">
+          <p className="truncate text-xs font-medium">{entry.label}</p>
           {kinds.length > 1 ? (
-            <ul className="mt-0.5 text-caption text-muted-foreground">
-              {[...new Set(entry.kinds.map((kind) => kindTitle(gt, kind, null)))].map((title) => (
-                <li key={title}>{title}</li>
-              ))}
-            </ul>
+            <p className="mt-0.5 text-2xs text-muted-foreground">
+              {[...new Set(entry.kinds.map((kind) => kindTitle(gt, kind, null)))].join(" · ")}
+            </p>
+          ) : null}
+          {entry.kinds.includes("memory") && entry.pressure.macOSMemory ? (
+            <p className="mt-1 text-2xs text-muted-foreground">
+              {m(macOSMemoryMessage(entry.pressure.macOSMemory, formatBytes))}
+            </p>
           ) : null}
           <AgentList environmentId={entry.environmentId} pressure={entry.pressure} />
         </section>
@@ -299,13 +298,12 @@ function HostPressureAgentRow(props: {
     thread?.title ??
     (threadId === null ? gt`${{ agent: props.agent.agent }} (shared)` : props.agent.agent);
   return (
-    <li className="flex min-w-0 items-center gap-2 text-meta">
+    <li className="flex min-w-0 items-center gap-2 text-xs">
       {threadRef === null ? (
         <span className="min-w-0 flex-1 truncate">{name}</span>
       ) : (
-        <span className="min-w-0 flex-1 truncate">
+        <span className="min-w-0 flex-1 truncate *:max-w-full">
           <InlineButton
-            className="max-w-full"
             onClick={() =>
               void navigate({
                 to: "/$environmentId/$threadId",

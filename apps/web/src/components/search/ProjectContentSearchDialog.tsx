@@ -1,9 +1,7 @@
-import { Badge } from "~/components/ui/badge";
 import { Spinner } from "~/components/ui/spinner";
 import { AuthFilesystemReadScope, type ProjectContentMatch } from "@t3tools/contracts";
 
-import { T, useGT, useMessages, plural, part } from "gt-react";
-import { CaseSensitiveIcon, RegexIcon, WholeWordIcon } from "lucide-react";
+import { plural, T, useGT, useMessages } from "gt-react";
 import { useState, type ReactNode } from "react";
 
 import { useActiveProjectTarget, type ActiveProjectTarget } from "~/hooks/useActiveProjectTarget";
@@ -22,8 +20,6 @@ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 interface ProjectContentSearchDialogProps {
   readonly onOpenChange: (open: boolean) => void;
-  /** What Esc does here: "Back" to the palette, or "Close". */
-  readonly escapeLabel: string;
 }
 
 /** Syntax-highlighting all 500 result rows at once stalls the UI. */
@@ -77,25 +73,25 @@ function SearchOptionButton(props: {
       }
       label={props.label}
     >
-      {props.children}
+      <span className="font-mono">{props.children}</span>
     </SharedTooltipTrigger>
   );
 }
 
-function EmptyContentSearchDialog(props: { readonly escapeLabel: string }) {
+function EmptyContentSearchDialog() {
   const gt = useGT();
   return (
     <CommandPaletteContent
       aria-label={gt`Search project contents`}
-      escapeLabel={props.escapeLabel}
+      escapeLabel={gt`Back`}
       footerActionLabel={gt`Open file`}
-      inputProps={{ disabled: true, placeholder: gt`Search project contents…`, iconSize: "sm" }}
+      inputProps={{ disabled: true, placeholder: gt`Search project contents…` }}
       mode="none"
       panelSize="fill"
       testId="project-content-search"
       value=""
     >
-      <p className="m-auto px-6 text-center text-muted-foreground text-body">
+      <p className="m-auto px-6 text-center text-muted-foreground text-sm">
         <T>Open a project to search its files.</T>
       </p>
     </CommandPaletteContent>
@@ -108,7 +104,6 @@ const scrollSelectedRowIntoView = (row: HTMLElement | null) => {
 
 function OpenContentSearchDialog(props: {
   readonly onOpenChange: (open: boolean) => void;
-  readonly escapeLabel: string;
   readonly target: ActiveProjectTarget;
 }) {
   const { target } = props;
@@ -150,6 +145,8 @@ function OpenContentSearchDialog(props: {
   }
   const visibleMatches = matches.slice(0, visibleCount);
   const groups = groupMatches(visibleMatches);
+  // Widen the line number column past five digits so numbers from 100,000 up stay inside it.
+  const lineNumberWidth = `max(2.5rem, ${Math.max(0, ...visibleMatches.map((match) => String(match.lineNumber).length))}ch)`;
   const matchCounts = new Map<string, number>();
   for (const { path } of matches) {
     matchCounts.set(path, (matchCounts.get(path) ?? 0) + 1);
@@ -175,46 +172,24 @@ function OpenContentSearchDialog(props: {
   };
   const fileCount = matchCounts.size;
   const showSearchStatus =
-    search.canReadFiles && (search.isPending || search.error !== null || search.invalidRegex);
-  const resultCount =
-    search.canReadFiles && search.hasQuery && !showSearchStatus
-      ? search.truncated
-        ? gt`${plural(
-            { fileCount },
-            {
-              one: part`${{ results: matches.length.toLocaleString() }}+ results in ${{ files: fileCount.toLocaleString() }} file`,
-              other: part`${{ results: matches.length.toLocaleString() }}+ results in ${{ files: fileCount.toLocaleString() }} files`,
-            },
-          )}`
-        : gt`${plural(
-            { resultCount: matches.length },
-            {
-              one: part`${{ results: matches.length.toLocaleString() }} result`,
-              other: part`${{ results: matches.length.toLocaleString() }} results`,
-            },
-          )} in ${plural(
-            { fileCount },
-            {
-              one: part`${{ files: fileCount.toLocaleString() }} file`,
-              other: part`${{ files: fileCount.toLocaleString() }} files`,
-            },
-          )}`
-      : null;
+    search.canReadFiles &&
+    (search.hasQuery || search.isPending || search.error !== null || search.invalidRegex);
 
   return (
     <CommandPaletteContent
       aria-label={gt`Search file contents in ${{ project: target.projectName }}`}
-      escapeLabel={props.escapeLabel}
+      escapeLabel={gt`Back`}
       footerActionLabel={gt`Open file`}
       inputAccessory={
-        <div className="absolute inset-e-2.5 top-1/2 flex shrink-0 -translate-y-1/2 items-center gap-0.5 rounded-control border border-border surface-well p-0.5">
+        <div className="absolute inset-e-2.5 top-1/2 flex shrink-0 -translate-y-1/2 items-center gap-0.5 rounded-lg border bg-muted/30 p-0.5">
           <SearchOptionButton
             active={caseSensitive}
             disabled={!search.canReadFiles}
             label={gt`Match case`}
             onClick={() => setCaseSensitive((current) => !current)}
           >
-            <CaseSensitiveIcon aria-hidden="true" />
+            {/* oxlint-disable-next-line t3code/no-untranslated-copy -- match-case glyph; the label carries the meaning */}
+            {"Aa"}
           </SearchOptionButton>
           <SearchOptionButton
             active={wholeWord}
@@ -222,7 +197,7 @@ function OpenContentSearchDialog(props: {
             label={gt`Match whole word`}
             onClick={() => setWholeWord((current) => !current)}
           >
-            <WholeWordIcon aria-hidden="true" />
+            <span className="underline decoration-2 underline-offset-2">ab</span>
           </SearchOptionButton>
           <SearchOptionButton
             active={useRegex}
@@ -230,12 +205,11 @@ function OpenContentSearchDialog(props: {
             label={gt`Use regular expression`}
             onClick={() => setUseRegex((current) => !current)}
           >
-            <RegexIcon aria-hidden="true" />
+            .*
           </SearchOptionButton>
         </div>
       }
       inputProps={{
-        iconSize: "sm",
         className: "pe-30",
         disabled: !search.canReadFiles,
         placeholder: gt`Search in ${{ project: target.projectName }}`,
@@ -262,13 +236,6 @@ function OpenContentSearchDialog(props: {
           }
         },
       }}
-      footerTrailing={
-        resultCount ? (
-          <span className="text-meta text-dim-foreground tabular-nums" aria-live="polite">
-            {resultCount}
-          </span>
-        ) : null
-      }
       mode="none"
       onValueChange={setQuery}
       panelSize="fill"
@@ -276,23 +243,27 @@ function OpenContentSearchDialog(props: {
       value={query}
     >
       {showSearchStatus ? (
-        <div className="flex h-9 shrink-0 items-center border-b border-divider px-3 text-meta text-dim-foreground">
+        <div className="flex h-9 shrink-0 items-center border-b px-3 text-xs text-muted-foreground">
           {search.isPending ? (
             <span className="flex items-center gap-2">
               <Spinner size="sm" /> <T>Searching…</T>
             </span>
           ) : search.error ? (
             <span className="text-destructive">{search.error}</span>
-          ) : (
+          ) : search.invalidRegex ? (
             <span className="text-destructive">
               <T>Invalid regular expression</T>
             </span>
+          ) : search.truncated ? (
+            gt`${{ results: matches.length.toLocaleString() }}+ results in ${{ files: fileCount.toLocaleString() }} ${plural({ fileCount }, { one: "file", other: "files" })}`
+          ) : (
+            gt`${{ results: matches.length.toLocaleString() }} ${plural({ resultCount: matches.length }, { one: "result", other: "results" })} in ${{ files: fileCount.toLocaleString() }} ${plural({ fileCount }, { one: "file", other: "files" })}`
           )}
         </div>
       ) : null}
 
       {matches.length === 0 ? (
-        <div className="flex flex-1 items-center justify-center px-6 text-center text-body text-muted-foreground">
+        <div className="flex flex-1 items-center justify-center px-6 text-center text-sm text-muted-foreground">
           {search.isCheckingAccess
             ? gt`Checking file access…`
             : !search.canReadFiles
@@ -308,7 +279,7 @@ function OpenContentSearchDialog(props: {
               const path = splitPath(group.path);
               return (
                 <section className="pb-2" key={group.path}>
-                  <div className="sticky top-0 z-10 flex h-8 items-center gap-2 px-3 text-meta">
+                  <div className="sticky top-0 z-10 flex h-8 items-center gap-2 bg-popover/95 px-3 text-xs backdrop-blur-sm">
                     <PierreEntryIcon
                       pathValue={group.path}
                       kind="file"
@@ -317,11 +288,13 @@ function OpenContentSearchDialog(props: {
                     />
                     <span className="font-medium text-foreground">{path.name}</span>
                     {path.directory ? (
-                      <span className="min-w-0 truncate text-dim-foreground">{path.directory}</span>
+                      <span className="min-w-0 truncate text-muted-foreground">
+                        {path.directory}
+                      </span>
                     ) : null}
-                    <Badge className="ml-auto" variant="secondary">
-                      <span className="tabular-nums">{matchCounts.get(group.path)}</span>
-                    </Badge>
+                    <span className="ml-auto rounded-full bg-muted px-1.5 py-0.5 tabular-nums text-3xs text-muted-foreground">
+                      {matchCounts.get(group.path)}
+                    </span>
                   </div>
                   {group.matches.map((match) => (
                     <button
@@ -333,9 +306,9 @@ function OpenContentSearchDialog(props: {
                           : undefined
                       }
                       className={cn(
-                        "flex h-7 w-full min-w-0 scroll-mt-2 items-center gap-3 px-3 text-left font-mono text-meta rounded-control hover:bg-(--search-hit-fill) disabled:pointer-events-none",
+                        "flex h-7 w-full min-w-0 scroll-mt-2 items-center gap-3 px-3 text-left font-mono text-xs hover:bg-accent/60 disabled:pointer-events-none",
                         match.resultIndex === selectedIndex &&
-                          "bg-(--search-hit-fill) text-strong-foreground",
+                          "bg-accent text-accent-foreground forced-colors:outline-2 forced-colors:outline-solid forced-colors:-outline-offset-2",
                       )}
                       disabled={!canOpenMatches}
                       onMouseEnter={() => {
@@ -344,7 +317,10 @@ function OpenContentSearchDialog(props: {
                       }}
                       onClick={() => openMatch(match)}
                     >
-                      <span className="w-10 shrink-0 text-right tabular-nums text-(--search-line-number)">
+                      <span
+                        className="shrink-0 text-right tabular-nums text-muted-foreground/70"
+                        style={{ width: lineNumberWidth }}
+                      >
                         {match.lineNumber}
                       </span>
                       <span className="min-w-0 flex-1 truncate whitespace-pre">
@@ -376,10 +352,9 @@ export function ProjectContentSearchDialog(props: ProjectContentSearchDialogProp
     <OpenContentSearchDialog
       key={`${target.environmentId}:${target.cwd}`}
       onOpenChange={props.onOpenChange}
-      escapeLabel={props.escapeLabel}
       target={target}
     />
   ) : (
-    <EmptyContentSearchDialog escapeLabel={props.escapeLabel} />
+    <EmptyContentSearchDialog />
   );
 }

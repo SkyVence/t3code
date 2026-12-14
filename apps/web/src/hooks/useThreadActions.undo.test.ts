@@ -53,14 +53,16 @@ vi.mock("./useHandleNewThread", () => ({
 }));
 vi.mock("../composerDraftStore", () => ({ useComposerDraftStore: () => vi.fn() }));
 vi.mock("../lib/composerDraftUploads", () => ({ releaseComposerDraftUploads: vi.fn() }));
-vi.mock("../terminalUiStateStore", () => ({
-  useTerminalUiStateStore: Object.assign(() => vi.fn(), {
-    getState: () => ({ setTerminalOpen: vi.fn() }),
-  }),
-}));
+vi.mock("../terminalUiStateStore", () => ({ useTerminalUiStateStore: () => vi.fn() }));
 vi.mock("../uiStateStore", () => ({ useUiStateStore: () => vi.fn() }));
 vi.mock("../lib/announce", () => ({ announce: vi.fn(), cancelAnnouncement: vi.fn() }));
-vi.mock("../lib/archivedThreadsState", () => ({ refreshArchivedThreadsForEnvironment: vi.fn() }));
+vi.mock("../lib/archivedThreadsState", () => ({
+  refreshArchivedThreadsForEnvironment: vi.fn(),
+  readArchivedThreadShell: () => null,
+  readArchivedThreadShells: () => [],
+  readArchivedProject: () => null,
+  readArchivedProjects: () => [],
+}));
 const threadShell = vi.hoisted(() => ({
   title: "Thread",
   pinOrderKey: "a0" as string | null,

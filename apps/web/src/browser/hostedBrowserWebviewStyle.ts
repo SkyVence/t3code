@@ -8,8 +8,6 @@ export interface HostedBrowserWebviewSize {
 export interface HostedBrowserWebviewWrapperStyle {
   readonly left: number;
   readonly top: number;
-  /** An active wrapper sits at the origin; its slot's placement moves it (browserSurfaceStore). */
-  readonly transformOrigin?: string;
   readonly width: number;
   readonly height: number;
   readonly zIndex: number;
@@ -26,26 +24,16 @@ const PARKED_BROWSER_WEBVIEW_OPACITY = 0.01;
 export function resolveHostedBrowserWebviewWrapperStyle(input: {
   readonly active: boolean;
   readonly renderingActive: boolean;
-  readonly keepPaintableWhenInactive?: boolean;
   readonly cornerRadius?: number;
   readonly zIndex?: number;
   readonly rect: BrowserSurfaceRect | null;
   readonly hiddenSize: HostedBrowserWebviewSize;
 }): HostedBrowserWebviewWrapperStyle {
-  const {
-    active,
-    cornerRadius = 0,
-    hiddenSize,
-    keepPaintableWhenInactive = false,
-    rect,
-    renderingActive,
-    zIndex = 30,
-  } = input;
+  const { active, cornerRadius = 0, hiddenSize, rect, renderingActive, zIndex = 30 } = input;
   if (active && rect) {
     return {
-      left: 0,
-      top: 0,
-      transformOrigin: "0 0",
+      left: rect.x,
+      top: rect.y,
       width: rect.width,
       height: rect.height,
       zIndex,
@@ -75,6 +63,6 @@ export function resolveHostedBrowserWebviewWrapperStyle(input: {
     height: hiddenSize.height,
     zIndex: -1,
     pointerEvents: "none",
-    visibility: keepPaintableWhenInactive ? "visible" : "hidden",
+    visibility: "hidden",
   };
 }

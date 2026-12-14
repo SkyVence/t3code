@@ -40,7 +40,6 @@ import { resolveSymlinkTarget } from "@t3tools/shared/symlink";
 import { fromJsonStringPretty, fromLenientJson } from "@t3tools/shared/schemaJson";
 import {
   DEFAULT_KEYBINDINGS,
-  RETIRED_DEFAULT_KEYBINDINGS,
   mergeWithDefaultKeybindings,
   compileResolvedKeybindingRule,
   compileResolvedKeybindingsConfig,
@@ -109,6 +108,7 @@ const LATE_DEFAULT_KEYBINDINGS: ReadonlyArray<{
   readonly id: string;
   readonly alongside: KeybindingRule;
   readonly rule: KeybindingRule;
+  readonly replaceAlongsideWith?: KeybindingRule;
 }> = [
   {
     id: "composer.sendBackground:mod+enter",
@@ -119,6 +119,20 @@ const LATE_DEFAULT_KEYBINDINGS: ReadonlyArray<{
     id: "thread.steerQueuedMessage:ctrl+enter",
     alongside: defaultKeybinding("thread.steerQueuedMessage", "mod+shift+enter"),
     rule: defaultKeybinding("thread.steerQueuedMessage", "ctrl+enter"),
+  },
+  // Saved configs keep the old Cmd+Shift+3/4 defaults, which macOS takes for screenshots; they
+  // would also outrank the new Mac rule as the shortcut the Usage page shows.
+  {
+    id: "usage.period.month:mod+alt+3",
+    alongside: { key: "mod+shift+3", command: "usage.period.month", when: "usagePageOpen" },
+    rule: defaultKeybinding("usage.period.month", "mod+alt+3"),
+    replaceAlongsideWith: defaultKeybinding("usage.period.month", "mod+shift+3"),
+  },
+  {
+    id: "usage.period.quarter:mod+alt+4",
+    alongside: { key: "mod+shift+4", command: "usage.period.quarter", when: "usagePageOpen" },
+    rule: defaultKeybinding("usage.period.quarter", "mod+alt+4"),
+    replaceAlongsideWith: defaultKeybinding("usage.period.quarter", "mod+shift+4"),
   },
 ];
 
@@ -510,18 +524,7 @@ const make = Effect.gen(function* () {
         yield* Cache.invalidate(resolvedConfigCache, resolvedConfigCacheKey);
         return;
       }
-      const persistedConfig = runtimeConfig.keybindings;
-      // A retired default left in the file would shadow its replacement.
-      const customConfig = persistedConfig.filter(
-        (entry) =>
-          !RETIRED_DEFAULT_KEYBINDINGS.some(
-            (retired) =>
-              entry.command === retired.command &&
-              entry.key === retired.key &&
-              entry.when === retired.when,
-          ),
-      );
-      const retiredRemoved = customConfig.length !== persistedConfig.length;
+      const customConfig = runtimeConfig.keybindings;
       const existingCommands = new Set(customConfig.map((entry) => entry.command));
       const missingDefaults: KeybindingRule[] = [];
       const shortcutConflictWarnings: Array<{
@@ -595,9 +598,16 @@ const make = Effect.gen(function* () {
           commands: skippedDefaults.map((rule) => rule.command),
         });
       }
-      // Dropping a retired default rewrites the file even with nothing to append.
-      if (defaultsToAppend.length > 0 || retiredRemoved) {
-        yield* writeConfigAtomically([...defaultsToAppend, ...customConfig]);
+      if (defaultsToAppend.length > 0) {
+        const appendedReplacements = pendingLateDefaults.filter(
+          (late) => late.replaceAlongsideWith && defaultsToAppend.includes(late.rule),
+        );
+        const updatedConfig = customConfig.map(
+          (entry) =>
+            appendedReplacements.find((late) => isSameKeybindingRule(entry, late.alongside))
+              ?.replaceAlongsideWith ?? entry,
+        );
+        yield* writeConfigAtomically([...defaultsToAppend, ...updatedConfig]);
       }
       const settledLateDefaults = pendingLateDefaults.filter(
         (late) => !skippedDefaults.includes(late.rule),

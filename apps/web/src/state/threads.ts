@@ -34,14 +34,12 @@ export const olderSettledThreads = createOlderSettledThreadAtoms(
   connectionAtomRuntime,
   environmentShell.stateAtom,
 );
-// The annotation keeps declaration output independent of incidental command-input imports.
-export const threadEnvironment: ReturnType<typeof createThreadEnvironmentAtoms> =
-  createThreadEnvironmentAtoms(
-    connectionAtomRuntime,
-    threadFamilies.snapshotAtom,
-    environmentShell.statusAtom,
-    environmentShell.commandHistoryAtom,
-  );
+export const threadEnvironment = createThreadEnvironmentAtoms(
+  connectionAtomRuntime,
+  threadFamilies.snapshotAtom,
+  environmentShell.statusAtom,
+  environmentShell.commandHistoryAtom,
+);
 const environmentThreads = createEnvironmentThreadStateAtoms(connectionAtomRuntime);
 export const environmentThreadStateAtom = environmentThreads.stateAtom;
 export const environmentThreadDetails = createEnvironmentThreadDetailAtoms(
@@ -51,6 +49,8 @@ export const environmentThreadShells = createEnvironmentThreadShellAtoms({
   catalogValueAtom: environmentCatalog.catalogValueAtom,
   connectionPhaseAtom: environmentPresentations.connectionPhaseAtom,
   snapshotAtom: threadEnvironment.snapshotAtom,
+  shellStateAtom: environmentShell.stateValueAtom,
+  threadFamilyAtom: threadFamilies.familyAtom,
   hiddenThreadTagsAtom: serverEnvironment.hiddenThreadTagsAtom,
   threadGroupsEnabledAtom: serverEnvironment.threadGroupsEnabledAtom,
 });

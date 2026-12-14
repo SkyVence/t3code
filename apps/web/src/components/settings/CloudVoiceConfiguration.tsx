@@ -130,14 +130,14 @@ function ModelPicker({
         empty={<T>No transcription model matches.</T>}
       />
       {delisted ? (
-        <p className="text-body text-destructive" role="alert">
+        <p className="text-sm text-destructive" role="alert">
           <T>
             OpenRouter no longer lists <Var>{current}</Var>. Dictation stays off until you choose
             another model.
           </T>
         </p>
       ) : selected ? (
-        <p className="truncate text-meta text-muted-foreground">{selected.id}</p>
+        <p className="truncate text-xs text-muted-foreground">{selected.id}</p>
       ) : null}
     </div>
   );
@@ -174,11 +174,11 @@ export function OpenRouterDictationModel({
       />
     );
   return AsyncResult.isFailure(models) ? (
-    <Button size="sm" variant="secondary" type="button" onClick={reload}>
+    <Button size="sm" variant="outline" type="button" onClick={reload}>
       <T>Retry loading models</T>
     </Button>
   ) : (
-    <p role="status" className="text-body text-muted-foreground">
+    <p role="status" className="text-sm text-muted-foreground">
       <T>Loading transcription models…</T>
     </p>
   );
@@ -430,15 +430,15 @@ export function CloudVoiceConfiguration({
         </div>
       </div>
       {draft.trim() && !credential ? (
-        <p className="text-body text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           {source?.invalidReferenceMessage ?? gt`Enter an API key, not a URL or secret reference.`}
         </p>
       ) : active && !routed ? (
-        <p className="text-body text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           {gt`Updating the key keeps dictation enabled.`}
         </p>
       ) : routed && saved ? (
-        <p className="text-body text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           {endpointChanged
             ? gt`Enter the key again for the new URL.`
             : gt`Leave blank to keep the saved key.`}
@@ -491,7 +491,7 @@ export function CloudVoiceConfiguration({
                 </T>
               </p>
             ) : AsyncResult.isFailure(presence) && saved === undefined ? (
-              <Button size="sm" variant="secondary" onClick={refresh}>
+              <Button size="sm" variant="outline" onClick={refresh}>
                 <T>Retry loading API key</T>
               </Button>
             ) : routed &&
@@ -510,7 +510,7 @@ export function CloudVoiceConfiguration({
             ) : routed ? (
               <div className="grid gap-2">
                 {/* Sign-in has its own code form, which must not nest in the key form. */}
-                {editingKey && provider === "openrouter" && connected && (
+                {provider === "openrouter" && editingKey && (
                   <OpenRouterSignIn
                     prepared={prepared}
                     disabled={busy}
@@ -544,7 +544,7 @@ export function CloudVoiceConfiguration({
                           autoComplete="off"
                           onChange={(event) => setNameDraft(event.target.value)}
                         />
-                        <p className="text-body text-muted-foreground">
+                        <p className="text-sm text-muted-foreground">
                           <T>
                             Every device connected to <Var>{environment.label}</Var> sees this name.
                           </T>
@@ -565,10 +565,7 @@ export function CloudVoiceConfiguration({
                           aria-describedby="voice-cloud-endpoint-help voice-cloud-endpoint-error"
                           onChange={(event) => setEndpointDraft(event.target.value)}
                         />
-                        <p
-                          id="voice-cloud-endpoint-help"
-                          className="text-body text-muted-foreground"
-                        >
+                        <p id="voice-cloud-endpoint-help" className="text-sm text-muted-foreground">
                           <T>
                             An OpenAI-compatible base URL such as https://example.com/v1, or the
                             full URL to post recordings to. Use https unless the endpoint is on a
@@ -576,7 +573,7 @@ export function CloudVoiceConfiguration({
                           </T>
                         </p>
                         {postUrl ? (
-                          <p className="truncate text-meta text-muted-foreground">
+                          <p className="truncate text-xs text-muted-foreground">
                             <T>
                               Recordings are posted to <Var>{postUrl}</Var>
                             </T>
@@ -585,7 +582,7 @@ export function CloudVoiceConfiguration({
                         {endpoint.trim() && !endpointReady ? (
                           <p
                             id="voice-cloud-endpoint-error"
-                            className="text-body text-destructive"
+                            className="text-sm text-destructive"
                             role="alert"
                           >
                             <T>Enter an http or https URL.</T>
@@ -606,7 +603,7 @@ export function CloudVoiceConfiguration({
                           aria-describedby="voice-cloud-model-help"
                           onChange={(event) => setModelDraft(event.target.value)}
                         />
-                        <p id="voice-cloud-model-help" className="text-body text-muted-foreground">
+                        <p id="voice-cloud-model-help" className="text-sm text-muted-foreground">
                           <T>
                             Sent as the model field. Leave blank if the endpoint doesn’t take one.
                           </T>
@@ -615,7 +612,7 @@ export function CloudVoiceConfiguration({
                     </>
                   )}
                   {editingKey ? (
-                    <div className="grid gap-2">{keyField}</div>
+                    keyField
                   ) : !saved ? (
                     <p>
                       <T>
@@ -623,7 +620,7 @@ export function CloudVoiceConfiguration({
                       </T>
                     </p>
                   ) : (
-                    <p className="text-body text-muted-foreground">
+                    <p className="text-sm text-muted-foreground">
                       <T>
                         Uses the API key saved on <Var>{environment.label}</Var>. This choice
                         applies only to this device.
@@ -650,14 +647,14 @@ export function CloudVoiceConfiguration({
                 </T>
               </p>
             ) : (
-              <p className="text-body text-muted-foreground">
+              <p className="text-sm text-muted-foreground">
                 <T>This choice applies only to this device. Choose Off to stop sharing.</T>
               </p>
             )}
           </DialogPanel>
         )}
         {error && (
-          <p className="px-6 text-body text-destructive" role="alert">
+          <p className="px-6 text-sm text-destructive" role="alert">
             {error}
           </p>
         )}
@@ -679,7 +676,7 @@ export function CloudVoiceConfiguration({
                 </Button>
               </div>
             )}
-          <Button type="button" size="sm" variant="secondary" disabled={busy} onClick={close}>
+          <Button type="button" size="sm" variant="outline" disabled={busy} onClick={close}>
             <T>Cancel</T>
           </Button>
           {connected &&

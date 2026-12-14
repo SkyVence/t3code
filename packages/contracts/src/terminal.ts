@@ -243,7 +243,7 @@ const TerminalSessionInput = Schema.Struct({
   ...TerminalThreadInput.fields,
   terminalId: TerminalIdSchema,
 });
-export type TerminalSessionInput = Schema.Codec.Encoded<typeof TerminalSessionInput>;
+export type TerminalSessionInput = typeof TerminalSessionInput.Encoded;
 
 export const TerminalOpenInput = Schema.Struct({
   ...TerminalSessionInput.fields,
@@ -267,7 +267,7 @@ export const TerminalObserveInput = Schema.Struct({
   afterSequence: Schema.optional(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
   sessionGeneration: Schema.optional(TrimmedNonEmptyStringSchema.check(Schema.isMaxLength(128))),
 });
-export type TerminalObserveInput = Schema.Codec.Encoded<typeof TerminalObserveInput>;
+export type TerminalObserveInput = typeof TerminalObserveInput.Encoded;
 
 export const TerminalAttachInput = Schema.Struct({
   ...TerminalObserveInput.fields,
@@ -306,7 +306,7 @@ export const TerminalWriteInput = Schema.Struct({
 }).check(
   Schema.makeFilter(({ data, plainWrite }) => (plainWrite === "abort") === (data.length === 0)),
 );
-export type TerminalWriteInput = Schema.Codec.Encoded<typeof TerminalWriteInput>;
+export type TerminalWriteInput = typeof TerminalWriteInput.Encoded;
 
 /** Splits input into writes that fit `TerminalWriteInput`, never between a surrogate pair. */
 export function chunkTerminalWrite(data: string): ReadonlyArray<string> {
@@ -334,10 +334,10 @@ export const TerminalResizeInput = Schema.Struct({
   cols: TerminalColsSchema,
   rows: TerminalRowsSchema,
 });
-export type TerminalResizeInput = Schema.Codec.Encoded<typeof TerminalResizeInput>;
+export type TerminalResizeInput = typeof TerminalResizeInput.Encoded;
 
 export const TerminalClearInput = TerminalSessionInput;
-export type TerminalClearInput = Schema.Codec.Encoded<typeof TerminalClearInput>;
+export type TerminalClearInput = typeof TerminalClearInput.Encoded;
 
 export const TerminalCloseInput = Schema.Struct({
   ...TerminalThreadInput.fields,
@@ -389,12 +389,6 @@ export const TerminalSummary = Schema.Struct({
   exitCode: Schema.NullOr(Schema.Int),
   exitSignal: Schema.NullOr(Schema.Int),
   hasRunningSubprocess: Schema.Boolean,
-  /**
-   * Exit code of the last command the live shell finished, from OSC 133/633
-   * shell-integration marks. Absent when the shell reports none or the last
-   * mark had no code.
-   */
-  lastCommandExitCode: Schema.optionalKey(Schema.Int),
   label: Schema.String.check(Schema.isMaxLength(128)),
   updatedAt: Schema.String,
 });
@@ -476,7 +470,6 @@ const TerminalActivityEvent = Schema.Struct({
   ...TerminalEventBaseSchema.fields,
   type: Schema.Literal("activity"),
   hasRunningSubprocess: Schema.Boolean,
-  lastCommandExitCode: Schema.optionalKey(Schema.Int),
   label: Schema.String.check(Schema.isMaxLength(128)),
   // Shared PTY grid changes ride on activity because older clients reject unknown event types.
   cols: Schema.optional(TerminalColsSchema),

@@ -1042,7 +1042,7 @@ describe("RpcSessionFactory", () => {
   );
 
   it.effect(
-    "probes instead of timing out when timer throttling delays a suppressed 10s ping tick",
+    "probes after a delayed 10s ping tick and preserves the 15s timeout on the next idle interval",
     () =>
       Effect.gen(function* () {
         const baseClock = yield* Clock.Clock;
@@ -1099,7 +1099,9 @@ describe("RpcSessionFactory", () => {
         expect(sentPings()).toHaveLength(2);
         expect(closedFiber.pollUnsafe()).toBeUndefined();
 
-        yield* TestClock.adjust("10 seconds");
+        yield* TestClock.adjust("4999 millis");
+        expect(closedFiber.pollUnsafe()).toBeUndefined();
+        yield* TestClock.adjust("1 millis");
         expect(yield* Fiber.join(closedFiber)).toMatchObject({
           _tag: "ConnectionTransientError",
           reason: "transport",
@@ -1439,10 +1441,7 @@ describe("RpcSessionFactory", () => {
         }
         expect(received[2]?.type).toBe("keybindingsUpdated");
         if (received[2]?.type === "keybindingsUpdated") {
-          expect(received[2].payload.keybindings).toHaveLength(
-            DEFAULT_RESOLVED_KEYBINDINGS.filter((rule) => rule.command !== "terminal.toggle")
-              .length + overrideRule.length,
-          );
+          expect(received[2].payload.keybindings).toHaveLength(DEFAULT_RESOLVED_KEYBINDINGS.length);
           expect(
             received[2].payload.keybindings.filter((rule) => rule.command === "terminal.toggle"),
           ).toEqual(overrideRule);

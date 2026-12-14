@@ -4,12 +4,7 @@ import {
   RelayConnectionTarget,
   type EnvironmentConnectionPhase,
 } from "@t3tools/client-runtime/connection";
-import {
-  CALM_HOST_PRESSURE,
-  EnvironmentId,
-  type KeybindingRule,
-  type ServerConfig,
-} from "@t3tools/contracts";
+import { EnvironmentId, type KeybindingRule, type ServerConfig } from "@t3tools/contracts";
 import {
   DEFAULT_KEYBINDINGS,
   DEFAULT_RESOLVED_KEYBINDINGS,
@@ -24,7 +19,6 @@ import {
   WEB_SERVER_CONFIG_SUBSCRIPTION_OPTIONS,
 } from "../connection/runtime";
 import { resolveShortcutCommand } from "../keybindings";
-import { withoutHostPressure } from "./presentation";
 import { primaryEnvironmentIdAtom } from "./primaryEnvironment";
 import {
   createProviderLastCheckedAtAtom,
@@ -60,16 +54,19 @@ type Environment = ReturnType<typeof environment>;
 
 function makeHarness(input: {
   primaryEnvironmentId?: EnvironmentId | null;
+  localEnvironmentId?: EnvironmentId | null;
   primaryConfig?: ServerConfig | null;
   environments?: ReadonlyArray<readonly [EnvironmentId, Environment]>;
 }) {
   const primaryEnvironmentIdAtom = Atom.make(input.primaryEnvironmentId ?? null);
+  const localEnvironmentIdAtom = Atom.make(input.localEnvironmentId ?? null);
   const primaryConfigAtom = Atom.make(input.primaryConfig ?? null);
   const environmentsAtom = Atom.make<ReadonlyMap<EnvironmentId, Environment>>(
     new Map(input.environments ?? []),
   );
   const keybindingsAtom = createShortcutKeybindingsAtom({
     primaryEnvironmentIdAtom,
+    localEnvironmentIdAtom,
     primaryConfigAtom,
     environmentsAtom,
   });
@@ -98,6 +95,26 @@ afterEach(() => {
 });
 
 describe("createShortcutKeybindingsAtom", () => {
+  it("prefers this computer's connected environment without a primary", () => {
+    const harness = makeHarness({
+      localEnvironmentId: B,
+      environments: [
+        [A, environment("connected", config(STALE))],
+        [B, environment("connected", config(SWAPPED))],
+      ],
+    });
+    expect(harness.cmdN()).toBe("chat.newLocal");
+
+    harness.registry.set(
+      harness.environmentsAtom,
+      new Map([
+        [A, environment("connected", config(STALE))],
+        [B, environment("offline", config(SWAPPED))],
+      ]),
+    );
+    expect(harness.cmdN()).toBe("chat.newWithoutProject");
+  });
+
   it("updates shortcuts from the first connected, configured environment without a primary", () => {
     const harness = makeHarness({});
     const aConfig = config(STALE);
@@ -313,28 +330,6 @@ it("clears relay tracing permission when the primary session ends", () => {
   registry.set(sessionConfig, config([], false));
 
   expect(answers).toEqual([true, null, false]);
-});
-
-it("keeps serverConfig reference stable across hostPressure updates", () => {
-  const base = config([], true);
-  const initial = withoutHostPressure(base, null);
-  expect(initial).toBe(base);
-
-  const severe = { ...base, hostPressure: { ...CALM_HOST_PRESSURE, memory: "severe" as const } };
-  const afterSevere = withoutHostPressure(severe, initial);
-  expect(afterSevere).toBe(initial);
-
-  const changed = {
-    ...base,
-    hostPressure: { ...CALM_HOST_PRESSURE, cpu: "severe" as const },
-  };
-  expect(withoutHostPressure(changed, afterSevere)).toBe(initial);
-
-  const cleared = { ...base };
-  expect(withoutHostPressure(cleared, afterSevere)).toBe(initial);
-
-  const updated = { ...base, providers: [] };
-  expect(withoutHostPressure(updated, afterSevere)).not.toBe(initial);
 });
 
 describe("web server config subscription options", () => {

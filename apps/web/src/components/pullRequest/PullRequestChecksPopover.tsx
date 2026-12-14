@@ -16,7 +16,7 @@ import { pullRequestEnvironment } from "~/state/pullRequests";
 import { useEnvironmentQuery } from "~/state/query";
 
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
-import { Button, InlineButton } from "../ui/button";
+import { Button } from "../ui/button";
 import { ScrollArea } from "../ui/scroll-area";
 import { toastManager } from "../ui/toast";
 import { groupPullRequestChecks } from "./pullRequestDetail.logic";
@@ -45,11 +45,11 @@ function LazyChecksBody({
     useMessages(),
   );
   if (detailQuery.error !== null) {
-    return <p className="text-muted-foreground text-meta">{detailQuery.error}</p>;
+    return <p className="text-muted-foreground text-xs">{detailQuery.error}</p>;
   }
   if (detailQuery.data === null) {
     return (
-      <p className="text-muted-foreground text-meta">
+      <p className="text-muted-foreground text-xs">
         {detailQuery.isPending ? gt`Loading checks…` : gt`No checks reported`}
       </p>
     );
@@ -74,7 +74,7 @@ function ChecksBody({
   const hasDetails = visibleChecks.some((check) => check.url !== null);
   if (checks.length === 0) {
     return (
-      <p className="text-muted-foreground text-meta">
+      <p className="text-muted-foreground text-xs">
         <T>No checks reported</T>
       </p>
     );
@@ -94,7 +94,7 @@ function ChecksBody({
             (check, index) => (
               /* oxlint-disable react/no-array-index-key -- Check names can repeat; these status rows have no local state. */ <li
                 key={`${index}:${check.name}`}
-                className="col-span-full grid grid-cols-subgrid items-center text-meta"
+                className="col-span-full grid grid-cols-subgrid items-center text-xs"
               >
                 <PullRequestCheckStatusIcon status={check.status} />
                 <SharedTooltipTrigger
@@ -105,8 +105,9 @@ function ChecksBody({
                   {pullRequestCheckStatusLabel(check, resolve)}
                 </span>
                 {check.url === null ? null : (
-                  <InlineButton
-                    tone="default"
+                  <button
+                    type="button"
+                    className="text-primary hover:underline"
                     onClick={() => {
                       if (!check.url) return;
                       void openLink(check.url).catch((error: unknown) => {
@@ -119,7 +120,7 @@ function ChecksBody({
                     }}
                   >
                     <T>Details</T>
-                  </InlineButton>
+                  </button>
                 )}
               </li>
             ) /* oxlint-enable react/no-array-index-key */,
@@ -158,8 +159,8 @@ export function PullRequestChecksPopover({
   environmentId?: EnvironmentId;
   reference?: PullRequestRef;
   threadRef?: ScopedThreadRef | null;
-  variant?: "icon" | "count";
-  /** Words beside the icon, for a listing row that states its status rather than only showing it. */
+  variant?: "icon" | "count" | "summary";
+  /** Words beside the icon, for a list row that states its status instead of only showing it. */
   label?: React.ReactNode;
   className?: string;
   render?: React.ReactElement;
@@ -167,29 +168,37 @@ export function PullRequestChecksPopover({
   const gt = useGT();
   const resolve = useMessages();
   const presentation = pullRequestChecksStatePresentation(checksState, resolve);
-  const countLabel = checks === undefined ? null : pullRequestChecksCountLabel(checks, resolve);
   const summary =
     checks === undefined || stale ? null : summarizePullRequestChecks(checks, resolve);
+  const variantLabel =
+    variant === "count" && checks !== undefined
+      ? pullRequestChecksCountLabel(checks, resolve)
+      : variant === "summary"
+        ? summary
+        : null;
   return (
     <Popover>
       <PopoverTrigger
-        nativeButton={variant === "count"}
+        nativeButton={variant !== "icon"}
+        // A labelled trigger is named by its visible words, then the checks summary below.
         aria-label={
-          variant === "count"
+          variant !== "icon"
             ? gt`Open checks: ${{ summary: summary ?? presentation.label }}`
-            : gt`Checks: ${{ summary: presentation.label }}`
+            : label === undefined
+              ? gt`Checks: ${{ summary: presentation.label }}`
+              : undefined
         }
         render={
-          variant === "count" ? (
+          variant !== "icon" ? (
             (render ?? <Button variant="ghost" size="sm" className={className} />)
           ) : (
             <span
               role="button"
               tabIndex={0}
               className={cn(
-                "inline-flex shrink-0 cursor-pointer items-center rounded-kbd outline-none hover:surface-ghost-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                "inline-flex shrink-0 cursor-pointer items-center",
                 // A labelled trigger truncates before the row time beside it is cut off.
-                label !== undefined && "min-w-0 shrink gap-1.25",
+                label !== undefined && "min-w-0 shrink gap-1",
                 className,
               )}
             />
@@ -197,16 +206,29 @@ export function PullRequestChecksPopover({
         }
         onClick={(event) => event.stopPropagation()}
       >
-        <presentation.Icon
-          aria-hidden
-          className={cn(
-            label === undefined ? "size-3.5" : "size-3 shrink-0",
-            presentation.toneClassName,
-          )}
-        />
-        {label !== undefined && variant === "icon" ? label : null}
-        {variant === "count" && countLabel !== null ? (
-          <span className="min-w-0 truncate tabular-nums">{countLabel}</span>
+        {variant === "summary" &&
+        checksState === "pending" &&
+        !stale &&
+        checks !== undefined &&
+        !checks.some((check) => check.status === "action-required") ? (
+          <PullRequestCheckStatusIcon status="pending" />
+        ) : (
+          <presentation.Icon
+            aria-hidden
+            className={cn(
+              label === undefined || variant !== "icon" ? "size-3.5" : "size-3 shrink-0",
+              presentation.toneClassName,
+            )}
+          />
+        )}
+        {label !== undefined && variant === "icon" ? (
+          <>
+            {label}
+            <span className="sr-only">{gt`Checks: ${{ summary: presentation.label }}`}</span>
+          </>
+        ) : null}
+        {variantLabel !== null ? (
+          <span className="min-w-0 truncate tabular-nums">{variantLabel}</span>
         ) : null}
       </PopoverTrigger>
       <PopoverPopup
@@ -215,12 +237,10 @@ export function PullRequestChecksPopover({
         side="bottom"
         onClick={(event) => event.stopPropagation()}
       >
-        <p className="mb-2 text-label">{presentation.label}</p>
-        {summary === null ? null : (
-          <p className="mb-2 text-muted-foreground text-meta">{summary}</p>
-        )}
+        <p className="mb-2 font-medium text-sm">{presentation.label}</p>
+        {summary === null ? null : <p className="mb-2 text-muted-foreground text-xs">{summary}</p>}
         {stale ? (
-          <p className="text-muted-foreground text-meta">
+          <p className="text-muted-foreground text-xs">
             <T>Check details are out of date. Refresh the pull request to update them.</T>
           </p>
         ) : checks !== undefined ? (

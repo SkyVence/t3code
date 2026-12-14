@@ -6,11 +6,18 @@ import { resolveThreadRouteTarget, type ThreadRouteTarget } from "../../threadRo
 
 /** Settings and Usage open as modals over the last main-app view. */
 export function isAppModalPage(pathname: string) {
-  return pathname === "/settings" || pathname.startsWith("/settings/") || pathname === "/usage";
+  return (
+    pathname === "/settings" ||
+    pathname.startsWith("/settings/") ||
+    pathname === "/usage" ||
+    pathname === "/usage/"
+  );
 }
 
 export function isSidebarUtilityPage(pathname: string) {
-  return pathname.startsWith("/projects/");
+  return (
+    pathname.startsWith("/projects/") || /^\/(pull-requests|issues|workflows)\/?$/.test(pathname)
+  );
 }
 
 // Pages the root route always renders without the app shell, so they are never
@@ -28,27 +35,7 @@ export function isShellLessPage(pathname: string) {
   return SHELL_LESS_PATHS.has(pathname);
 }
 
-const MAIN_APP_HREF_KEY = "t3code:main-app-href";
-
-function readMainAppHref() {
-  try {
-    const href = window.sessionStorage.getItem(MAIN_APP_HREF_KEY);
-    return href?.startsWith("/") &&
-      !href.startsWith("//") &&
-      !isAppModalPage(href.split(/[?#]/, 1)[0] ?? "")
-      ? href
-      : null;
-  } catch {
-    return null;
-  }
-}
-
-let mainAppHref = readMainAppHref();
-
-export function getMainAppHref() {
-  return mainAppHref;
-}
-
+let mainAppHref: string | null = null;
 let appModalReturnHref: string | null = null;
 let appModalReturnHistoryIndex: number | null = null;
 let appModalReturnThreadTarget: ThreadRouteTarget | null = null;
@@ -96,13 +83,7 @@ export function startMainAppLocationTracking(router: AnyRouter): () => void {
     appModalReturnThreadTarget = resolveThreadRouteTarget(
       router.state.matches.at(-1)?.params ?? {},
     );
-    if (isSidebarUtilityPage(pathname)) return;
-    mainAppHref = href;
-    try {
-      window.sessionStorage.setItem(MAIN_APP_HREF_KEY, href);
-    } catch {
-      // The in-memory return location still works when storage is unavailable.
-    }
+    if (!isSidebarUtilityPage(pathname)) mainAppHref = href;
   };
   record();
   // Forward onto a dismissed modal returns to the page it closed to instead of reopening it.

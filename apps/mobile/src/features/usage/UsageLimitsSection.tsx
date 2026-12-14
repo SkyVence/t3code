@@ -200,10 +200,7 @@ export function AccountLimits(props: {
   const color = normalizeProviderAccentColor(props.accentColor) ?? providerColor;
   const m = useMessages();
   if (!limits) return null;
-  const notice =
-    limits.unavailable?.reason === "unsupported"
-      ? m(msg("Usage unavailable for this API connection"))
-      : limitsNotice(limits, m);
+  const notice = limitsNotice(limits, m);
   const externalUsage = limits.externalUsage;
   const padding = dense ? "px-4 py-3" : "p-4";
   return (
@@ -411,25 +408,4 @@ export function resetLabels(
   }
   const duration = formatDuration(countdown.ms, resolve);
   return { full: resolve(msg`resets in ${{ duration }}`), compact: duration };
-}
-
-export function refillLabel(
-  window: ServerProviderUsageWindow,
-  now: number,
-  percent: number,
-  resolve: MessageResolver,
-): string | null {
-  const countdown = resetCountdown(window, now);
-  if (countdown === null) return null;
-  if (countdown.kind === "now") {
-    return resolve(msg({ context: "usage limit refill" })`↻ +${{ percent }}% now`);
-  }
-  if (countdown.kind === "momentarily") {
-    return resolve(msg`↻ +${{ percent }}% Resets momentarily`);
-  }
-  return resolve(
-    msg({
-      context: "usage limit refill",
-    })`↻ +${{ percent }}% in ${{ duration: formatDuration(countdown.ms, resolve) }}`,
-  );
 }

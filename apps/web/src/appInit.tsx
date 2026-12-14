@@ -9,14 +9,16 @@ import { createBrowserHistory, createHashHistory } from "@tanstack/react-router"
 import * as Schema from "effect/Schema";
 import { msg, onCurrentMessagesChange } from "gt-react";
 
-import { applyAppIconFavicon } from "./appIcon";
 import { applyAppearanceContrast } from "./appearanceContrast";
 import { applyAppearanceFontVariables, TYPOGRAPHY_ADVANCED_STORAGE_KEY } from "./appearanceFonts";
 import { startElectronBrowserHost } from "./browser/ElectronBrowserHost";
 import { startBrowserProfileReporting } from "./browser/BrowserProfileReporter";
 import { startPreviewTitleRecording } from "./browserHistoryStore";
 import { setServerRelayTelemetry } from "./cloud/publicConfig";
-import { retainThreadOverlaysForThread } from "./components/chat/threadOverlayRetention";
+import {
+  dismissChatOverlays,
+  retainThreadOverlaysForThread,
+} from "./components/chat/threadOverlayRetention";
 import { resolveWindowTitleThreadStatus } from "./components/Sidebar.logic";
 import { startBackgroundThreadAnnouncements } from "./components/BackgroundThreadAnnouncer";
 import { startSshPasswordPromptQueue } from "./components/desktop/SshPasswordPromptDialog";
@@ -28,7 +30,6 @@ import { startPermissionUpdateNotices } from "./components/PermissionUpdateNotic
 import { startAgentOpenedPreviews } from "./components/preview/agentOpenedPreviews";
 import { startMainAppLocationTracking } from "./components/sidebar/mainAppLocation";
 import { startDesktopUpdateLaunchNotice } from "./components/sidebar/updateEverythingRun";
-import { startSlowRpcRequestToasts } from "./components/SlowRpcRequestToastCoordinator";
 import { startThreadNotifications } from "./components/ThreadNotificationCoordinator";
 import { startGuideRunNotifications } from "./components/pullRequest/guide/PullRequestGuideRunCoordinator";
 import { APP_BASE_NAME, APP_DISPLAY_NAME, APP_STAGE_LABEL } from "./branding";
@@ -46,12 +47,8 @@ import { readLocalStorageValue, subscribeLocalStorageKey } from "./hooks/useLoca
 import { startHostEnvironmentLookup } from "./state/primaryEnvironment";
 import {
   getClientSettings,
-  getClientSettingsHydratedSnapshot,
-  startLegacyLayoutSettingsMigration,
-  startLegacyThreadDetailsOrderMigration,
   startModelPreferencesMigration,
   subscribeClientSettings,
-  subscribeClientSettingsHydration,
 } from "./hooks/useSettings";
 import { syncBrowserChromeTheme } from "./hooks/useTheme";
 import { startThreadVisitedMigration } from "./hooks/useThreadVisitedMigration";
@@ -63,7 +60,7 @@ import {
 } from "./lib/windowControlsOverlay";
 import { startProviderAuthDelivery } from "./providerAuthDelivery";
 import { getRouter, type AppRouter } from "./router";
-import { trackNavigationHistory } from "./navigationHistory";
+import { useThreadPopoutStore } from "./threadPopoutStore";
 import { appAtomRegistry } from "./rpc/atomRegistry";
 import { environmentProjects } from "./state/projects";
 import { primaryRelayTracingAllowedAtom, primaryServerConfigAtom } from "./state/server";
@@ -71,7 +68,7 @@ import { environmentShell } from "./state/shell";
 import { installChatRouteCommands } from "./shortcuts/chatRouteCommands";
 import { startWorkspaceFocus } from "./lib/workspaceFocus";
 import { m } from "./i18n/messages";
-import { startI18n, whenLocaleReady } from "./i18n/runtime";
+import { startI18n } from "./i18n/runtime";
 import { guardDomAgainstPageTranslation } from "./lib/pageTranslationGuard";
 import { installCommandPaletteCommands } from "./shortcuts/commandPaletteCommands";
 import { registerOpenFavoriteEditorCommand } from "./components/chat/OpenInPickerShortcut";
@@ -83,7 +80,6 @@ function startClientAppearance(): void {
   const root = document.documentElement;
   let applied: ClientSettings | null = null;
   let appliedSeparateFonts: boolean | null = null;
-  let appliedSurfaceStyle: ClientSettings["surfaceStyle"] | null = null;
   const apply = () => {
     const settings = getClientSettings();
     const previous = applied;
@@ -104,21 +100,16 @@ function startClientAppearance(): void {
     if (previous?.htmlPreviewWidth !== settings.htmlPreviewWidth) {
       root.dataset.htmlPreviewWidth = settings.htmlPreviewWidth;
     }
-    // Keep index.html's stored surface until hydration supplies the saved preference.
-    if (getClientSettingsHydratedSnapshot() && appliedSurfaceStyle !== settings.surfaceStyle) {
-      appliedSurfaceStyle = settings.surfaceStyle;
-      root.dataset.surfaceStyle = settings.surfaceStyle;
-      try {
-        window.localStorage.setItem("t3code:surface-style", settings.surfaceStyle);
-      } catch {
-        // The current page still uses the selected surface without persistence.
-      }
-    }
     if (previous?.appearanceContrast !== settings.appearanceContrast) {
       applyAppearanceContrast(root, settings.appearanceContrast);
     }
-    if (previous?.appIcon !== settings.appIcon) {
-      applyAppIconFavicon(settings.appIcon);
+    if (previous?.glassOpacity !== settings.glassOpacity) {
+      root.style.setProperty("--glass-opacity", `${settings.glassOpacity}%`);
+      if (settings.glassOpacity === 100) {
+        root.style.setProperty("--glass-blur", "0px");
+      } else {
+        root.style.removeProperty("--glass-blur");
+      }
     }
     if (
       previous?.fontFamilySans !== settings.fontFamilySans ||
@@ -144,7 +135,6 @@ function startClientAppearance(): void {
   };
   subscribeClientSettings(apply);
   subscribeLocalStorageKey(TYPOGRAPHY_ADVANCED_STORAGE_KEY, apply);
-  subscribeClientSettingsHydration(apply);
   apply();
 }
 
@@ -251,12 +241,14 @@ function startBrowserChromeThemeSync(router: AppRouter): void {
   const resync = () => window.requestAnimationFrame(syncBrowserChromeTheme);
   router.subscribe("onRendered", resync);
   router.subscribe("onResolved", resync);
-  window.matchMedia("(max-width: 767px)").addEventListener("change", resync);
 }
 
-/** Chat overlays belong to the thread they were opened in, so leaving its route drops them. */
+/**
+ * Chat overlays belong to the thread they were opened in, so they drop when its view goes: the
+ * route leaves the thread, or its pop-out closes.
+ */
 function startThreadOverlayRetention(router: AppRouter): void {
-  router.subscribe("onResolved", () => {
+  const retain = () => {
     const target = resolveThreadRouteTarget(router.state.matches.at(-1)?.params ?? {});
     const draftSession =
       target?.kind === "draft"
@@ -269,6 +261,14 @@ function startThreadOverlayRetention(router: AppRouter): void {
           ? scopeThreadRef(draftSession.environmentId, draftSession.threadId)
           : null;
     retainThreadOverlaysForThread(threadRef ? scopedThreadKey(threadRef) : null);
+  };
+  router.subscribe("onResolved", retain);
+  useThreadPopoutStore.subscribe((next, previous) => {
+    if (next.popouts.length >= previous.popouts.length) return;
+    for (const popout of previous.popouts) {
+      if (!next.popouts.includes(popout)) dismissChatOverlays(popout.key);
+    }
+    retain();
   });
 }
 
@@ -282,13 +282,10 @@ export function startAppServices(): AppRouter {
 
   // Electron loads the app from a file-backed shell, so hash history avoids path resolution issues.
   const router = getRouter(isElectron ? createHashHistory() : createBrowserHistory());
-  trackNavigationHistory(router.history);
 
   if (isElectron) {
     syncDocumentElectronPlatformClasses(navigator.platform);
     syncDocumentWindowControlsOverlayClass();
-    // A reload keeps the window, including traffic lights hidden by the collapsed sidebar.
-    void window.desktopBridge?.setWindowButtonsVisible?.(true);
   }
 
   syncDocumentPinchZoomAttribute();
@@ -307,8 +304,6 @@ export function startAppServices(): AppRouter {
   startBrowserChromeThemeSync(router);
   startDefaultThemeAdoption();
   startModelPreferencesMigration();
-  startLegacyLayoutSettingsMigration();
-  startLegacyThreadDetailsOrderMigration({ whenLocaleReady, translate: m });
   startGitHubStarPromptSync();
   startAgentOpenedPreviews();
   if (isElectron) startElectronBrowserHost();
@@ -338,7 +333,6 @@ export function startAppServices(): AppRouter {
   startSshPasswordPromptQueue();
 
   startKeybindingsUpdateToasts();
-  startSlowRpcRequestToasts();
   startHostFreezeToasts();
   startLegacyThreadMigrationToast();
   startPermissionUpdateNotices(router);

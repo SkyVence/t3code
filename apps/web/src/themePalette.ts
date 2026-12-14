@@ -9,7 +9,6 @@ import "culori/css";
 import { converter, parse } from "culori/fn";
 import {
   BUILT_IN_THEMES,
-  T3_CODE_CLASSIC_THEME,
   EMBER_THEME,
   GROVE_THEME,
   IRIS_THEME,
@@ -38,15 +37,7 @@ import { applyThemeBackground } from "./themeBackground";
 import { applyThemeCss } from "./themeCss";
 import { themeServerEnvironmentThemesAtom } from "./state/server";
 
-export {
-  EMBER_THEME,
-  GROVE_THEME,
-  IRIS_THEME,
-  OCEAN_THEME,
-  T3_CHAT_THEME,
-  T3_CODE_CLASSIC_THEME,
-  THEME_COLOR_ROLES,
-};
+export { EMBER_THEME, GROVE_THEME, IRIS_THEME, OCEAN_THEME, T3_CHAT_THEME, THEME_COLOR_ROLES };
 export type { ThemeAppearance, ThemeColorRole, ThemeColors, ThemeDefinition, ThemeVariants };
 
 const T3_CHAT_THEME_ID = "t3-chat" as const;
@@ -60,17 +51,6 @@ export const THEME_FOLLOW_SYSTEM_STORAGE_KEY = "t3code:theme-follow-system";
 export const THEME_APPEARANCE_MODE_STORAGE_KEY = "t3code:theme-appearance-mode";
 export const THEME_HALVES_STORAGE_KEY = "t3code:theme-halves:v1";
 const ENVIRONMENT_THEMES_STORAGE_KEY = "t3code:environment-themes:v1";
-/** "true" when the light appearance keeps a black window and sidebar. */
-export const THEME_BLACK_CHROME_STORAGE_KEY = "t3code:theme-black-chrome";
-
-export function readStoredBlackChrome(): boolean {
-  if (typeof window === "undefined") return false;
-  try {
-    return window.localStorage.getItem(THEME_BLACK_CHROME_STORAGE_KEY) === "true";
-  } catch {
-    return false;
-  }
-}
 
 const LEGACY_T3_CHAT_DARK_THEME_ID = "t3-chat-dark";
 
@@ -512,30 +492,15 @@ export function getStandardThemeColors(appearance: ThemeAppearance): ThemeColors
   return (standardLightThemeColors ??= decodeThemeColors(T3_CODE_LIGHT_THEME_COLORS));
 }
 
-// The stock look's shell comes from index.css, not the standard palette: the thread pane on
-// `--background` and the window chrome around it. index.css mirrors these; change both.
-const STOCK_SHELL_COLORS = {
-  light: { canvas: "#f5f5f5", chrome: "#e4e4e4", toolbar: "#e4e4e4", sidebar: "#e4e4e4" },
-  dark: { canvas: "#151515", chrome: "#000000", toolbar: "#000000", sidebar: "#000000" },
-} as const;
-const stockThemeColors: Partial<Record<ThemeAppearance, ThemeColors>> = {};
+// index.css paints the light bubble a step darker than the shared palette mobile uses.
+const STANDARD_WEB_PAINTED_COLORS: Record<ThemeAppearance, Partial<ThemeColors>> = {
+  light: { messageSurface: "#ebebed" },
+  dark: { canvas: "#000000", messageSurface: "#1e1e1e" },
+};
 
-/** The stock "T3 Code" look as a palette: what HTML renders paint and its theme file carries. */
-export function getStockThemeColors(appearance: ThemeAppearance): ThemeColors {
-  return (stockThemeColors[appearance] ??= {
-    ...getStandardThemeColors(appearance),
-    ...STOCK_SHELL_COLORS[appearance],
-  });
-}
-
-/** The stock theme colors as painted by index.css, including its message bubble. */
+/** The standard theme as index.css paints it, for solves that measure the page. */
 function getStandardPaintedThemeColors(appearance: ThemeAppearance): ThemeColors {
-  return {
-    ...getStockThemeColors(appearance),
-    ...(appearance === "light"
-      ? { surface: "#f9f9f9", surfaceRaised: "#f6f6f6", messageSurface: "#fdfdfd" }
-      : { surface: "#1a1a1a", surfaceRaised: "#161616", messageSurface: "#252525" }),
-  };
+  return { ...getStandardThemeColors(appearance), ...STANDARD_WEB_PAINTED_COLORS[appearance] };
 }
 
 type ThemeRgbColor = {
@@ -1355,21 +1320,52 @@ export function getThemePreferenceMode(theme: ThemePreference): ThemeAppearance 
   return getThemeDefinition(theme)?.appearance ?? null;
 }
 
-export function themeIdFromName(name: string): string {
-  const label = name.trim().normalize("NFC").toLowerCase();
-  const normalized = label
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 48);
-  if (normalized || !label) return normalized || "custom-theme";
+function normalizeThemeName(name: string): string {
+  return name.trim().normalize("NFC").toLowerCase();
+}
 
-  // Names without ASCII letters or digits still need independent, stable ids.
+function themeNameSlug(normalizedName: string): string {
+  return normalizedName.replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+}
+
+const NON_LATIN_LETTER_OR_NUMBER = /(?![\p{Script=Latin}0-9])[\p{L}\p{N}]/u;
+
+export function themeIdFromName(name: string): string {
+  const label = normalizeThemeName(name);
+  if (!label) return "custom-theme";
+  const slug = themeNameSlug(label);
+  if (slug && !NON_LATIN_LETTER_OR_NUMBER.test(label)) return slug.slice(0, 48);
+
+  // The slug drops other scripts, so these names hash to stay apart. The slug's end survives the
+  // length cut because numbered copies are told apart by it.
   let hash = 2_166_136_261;
   for (let index = 0; index < label.length; index += 1) {
     hash ^= label.charCodeAt(index);
     hash = Math.imul(hash, 16_777_619);
   }
-  return `theme-${(hash >>> 0).toString(36)}`;
+  const hashed = `theme-${(hash >>> 0).toString(36)}`;
+  const tail = slug.slice(hashed.length + 1 - 48).replace(/^-+/, "");
+  return tail ? `${hashed}-${tail}` : hashed;
+}
+
+/**
+ * Mixed-script names used to get their bare slug as id, or `<slug>-vscode` from a VS Code import
+ * when the slug is reserved. An import that derives the newer id for a theme installed under
+ * that id takes the installed id, so it still updates that theme.
+ */
+export function withInstalledThemeId(
+  theme: ThemeDefinition,
+  installed: ReadonlyArray<ThemeDefinition>,
+): ThemeDefinition {
+  const label = normalizeThemeName(theme.label);
+  const slug = themeNameSlug(label).slice(0, 48);
+  const earlierId = RESERVED_THEME_IDS.has(slug) ? `${slug}-vscode` : slug;
+  if (!earlierId || earlierId === theme.id || theme.id !== themeIdFromName(label)) return theme;
+  if (installed.some((existing) => existing.id === theme.id)) return theme;
+  const earlier = installed.find(
+    (existing) => existing.id === earlierId && normalizeThemeName(existing.label) === label,
+  );
+  return earlier ? { ...theme, id: earlier.id } : theme;
 }
 
 export class ThemeLibraryStorageError extends Schema.TaggedError<ThemeLibraryStorageError>()(
@@ -1802,9 +1798,6 @@ export function applyThemeColorPreview(
 
   root.dataset.themeId = THEME_PREVIEW_ID;
   root.classList.toggle("dark", appearance === "dark");
-  // Black chrome is light-only, as when the stored theme is applied, so a light draft's
-  // sidebar and chrome colors show on the black shell they will wear.
-  root.classList.toggle("black-chrome", appearance === "light" && readStoredBlackChrome());
   for (const [role, value] of Object.entries(colors) as Array<[ThemeColorRole, string]>) {
     if (isThemeColor(value)) root.style.setProperty(APP_THEME_VARIABLES[role], value);
   }
@@ -1905,27 +1898,6 @@ export function isKnownThemePreference(theme: string): boolean {
 }
 
 export type ThemeHalves = Readonly<{ light?: string; dark?: string }>;
-
-export function themeVariantHalves(
-  theme: ThemePreference,
-  halves: ThemeHalves | null,
-  variantIds: ReadonlyArray<string | null>,
-  nextVariantId: string | null,
-): ThemeHalves | null {
-  const baseId = getThemeDefinition(theme)?.id ?? null;
-  const next: { light?: string; dark?: string } = {};
-  let ownsHalf = false;
-  // Switch both owned halves, or just one when another theme owns the other.
-  // With neither owned, only the card preview changes; applying it is a separate action.
-  for (const appearance of ["light", "dark"] as const) {
-    const owner = halves?.[appearance] ?? baseId;
-    const owned = variantIds.includes(owner);
-    ownsHalf ||= owned;
-    const nextOwner = owned ? nextVariantId : owner;
-    if (nextOwner !== null) next[appearance] = nextOwner;
-  }
-  return ownsHalf ? next : null;
-}
 
 export function parseThemeHalves(raw: string | null): ThemeHalves | null {
   if (!raw) return null;

@@ -3,10 +3,6 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./appIcons": {
-      "types": "./src/appIcons.ts",
-      "import": "./src/appIcons.ts"
-    },
     "./read-aloud": "./src/readAloud.ts",
     "./formatBytes": {
       "types": "./src/formatBytes.ts",
@@ -63,10 +59,6 @@
     "./mobileTheme": {
       "types": "./src/mobileTheme.ts",
       "import": "./src/mobileTheme.ts"
-    },
-    "./mobileSurfaceStyle": {
-      "types": "./src/mobileSurfaceStyle.ts",
-      "import": "./src/mobileSurfaceStyle.ts"
     },
     "./themePreview": {
       "types": "./src/themePreview.ts",
@@ -176,6 +168,10 @@
       "types": "./src/KeyedLock.ts",
       "import": "./src/KeyedLock.ts"
     },
+    "./Quiescence": {
+      "types": "./src/Quiescence.ts",
+      "import": "./src/Quiescence.ts"
+    },
     "./schemaJson": {
       "types": "./src/schemaJson.ts",
       "import": "./src/schemaJson.ts"
@@ -203,14 +199,6 @@
     "./toolOutput": {
       "types": "./src/toolOutput.ts",
       "import": "./src/toolOutput.ts"
-    },
-    "./assistantStreaming": {
-      "types": "./src/assistantStreaming.ts",
-      "import": "./src/assistantStreaming.ts"
-    },
-    "./wireProjection": {
-      "types": "./src/wireProjection.ts",
-      "import": "./src/wireProjection.ts"
     },
     "./appLinks": {
       "types": "./src/appLinks.ts",
@@ -376,6 +364,10 @@
       "types": "./src/threadLinks.ts",
       "import": "./src/threadLinks.ts"
     },
+    "./workflowRunLinks": {
+      "types": "./src/workflowRunLinks.ts",
+      "import": "./src/workflowRunLinks.ts"
+    },
     "./composerContextReferences": {
       "types": "./src/composerContextReferences.ts",
       "import": "./src/composerContextReferences.ts"
@@ -495,6 +487,10 @@
     "./usageFormat": {
       "types": "./src/usageFormat.ts",
       "import": "./src/usageFormat.ts"
+    },
+    "./usageLimitLedger": {
+      "types": "./src/usageLimitLedger.ts",
+      "import": "./src/usageLimitLedger.ts"
     },
     "./usageLimits": {
       "types": "./src/usageLimits.ts",
@@ -766,7 +762,6 @@
     }
   },
   "scripts": {
-    "typecheck": "effect-tsgo tsrs --noEmit",
     "test": "vp test run --config ../../vite.config.ts --dir ."
   },
   "dependencies": {

@@ -1,22 +1,15 @@
-import "~/index.css";
 import { createMemoryHistory } from "@tanstack/react-router";
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
-  AgentSessionImportProjectChangedError,
   ORCHESTRATION_V2_WS_METHODS,
-  NodeId,
-  PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
-  RuntimeRequestId,
   ThreadId,
-  TurnItemId,
   WS_METHODS,
-  type AgentSessionImportInput,
+  type OrchestrationV2ThreadLaunchInput,
 } from "@t3tools/contracts";
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
 import type * as Context from "effect/Context";
 import * as Schema from "effect/Schema";
 import * as Effect from "effect/Effect";
-import * as DateTime from "effect/DateTime";
 import * as Stream from "effect/Stream";
 import { expect, it, vi } from "vite-plus/test";
 import { cdp, page, userEvent } from "vite-plus/test/browser";
@@ -27,18 +20,16 @@ import { AppRoot } from "~/AppRoot";
 import "~/components/ChatView";
 import { DraftId, readComposerDraftPrompt, useComposerDraftStore } from "~/composerDraftStore";
 import { __setClientSettingsForTests } from "~/hooks/useSettings";
+import { useRightPanelStore } from "~/rightPanelStore";
 import { getRouter } from "~/router";
-import { useLayoutStore } from "~/layout/layoutStore";
-import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { buildAskAboutPullRequestHandoff } from "~/components/pullRequest/pullRequestDetail.logic";
 import { writeHandoffToComposer } from "~/components/pullRequest/usePullRequestActions";
+import { openThreadPopout, threadPopoutWindow } from "~/threadPopoutStore";
 import {
   ENVIRONMENT_ID,
   PROJECT_ID,
   answerRpc,
   dispatchedCommands,
-  emitThreadEvent,
-  fakeDriver,
   installFakeEnvironment,
   rejectPendingCommand,
   threadWithHistory,
@@ -120,145 +111,7 @@ vi.mock(import("~/lib/imageCompression"), async (original) => {
   };
 });
 
-vi.mock(import("~/rpc/requestLatencyState"), async (original) => ({
-  ...(await original()),
-  trackRpcRequestSent: () => {},
-}));
-
-async function appViewport(width = 1400, height = 900) {
-  const previous = { width: window.innerWidth, height: window.innerHeight };
-  await page.viewport(width, height);
-  return {
-    [Symbol.asyncDispose]: () => page.viewport(previous.width, previous.height),
-  };
-}
-
-function appContainer() {
-  const container = document.createElement("div");
-  container.style.cssText = "height: 100dvh; width: 100%;";
-  return container;
-}
-
-it("imports Pi conversations through the environment RPC and can retry a changed project", async () => {
-  await using _viewport = await appViewport();
-  useLayoutStore.getState().reset();
-  using _layout = { [Symbol.dispose]: () => useLayoutStore.getState().reset() };
-  using _environment = installFakeEnvironment([], { acceptCommands: true });
-  const scan = vi.fn(() =>
-    Effect.succeed({
-      candidates: [
-        {
-          path: "/workspace/render",
-          title: "Terminal sessions",
-          projectId: PROJECT_ID,
-          sources: ["claudeAgent", "codex", "pi"] as const,
-          threadCount: 3,
-          lastActiveAt: "2026-03-17T19:12:28.000Z",
-          alreadyImported: true,
-        },
-      ],
-      scannedAt: "2026-03-18T09:00:30.000Z",
-    }),
-  );
-  let changed = true;
-  const importSessions = vi.fn((_input: AgentSessionImportInput) =>
-    changed
-      ? Effect.fail(new AgentSessionImportProjectChangedError({ projectId: PROJECT_ID }))
-      : Effect.succeed({ importedCount: 2, skippedCount: 1 }),
-  );
-  const connect = fakeDriver.connect;
-  using _connection = vi.spyOn(fakeDriver, "connect").mockImplementation((entry) =>
-    connect(entry).pipe(
-      Effect.map((lease) => ({
-        ...lease,
-        session: {
-          ...lease.session,
-          client: new Proxy(lease.session.client, {
-            get(target, method, receiver) {
-              if (method === WS_METHODS.agentSessionsScan) return scan;
-              if (method === WS_METHODS.agentSessionsImport) return importSessions;
-              if (method === WS_METHODS.projectsReadFile)
-                return ({ relativePath }: { relativePath: string }) =>
-                  Effect.succeed({
-                    relativePath,
-                    contents: "",
-                    byteLength: 0,
-                    truncated: false,
-                    exists: false,
-                  });
-              return Reflect.get(target, method, receiver);
-            },
-          }),
-        },
-      })),
-    ),
-  );
-  // Reconnect with this test's import handlers rather than a previous app's live lease.
-  appAtomRegistry.reset();
-  using _registry = { [Symbol.dispose]: () => appAtomRegistry.reset() };
-  __setClientSettingsForTests(DEFAULT_CLIENT_SETTINGS);
-  const router = getRouter(createMemoryHistory({ initialEntries: ["/welcome"] }));
-  await router.load();
-  await using _app = await render(<AppRoot router={router} />, {
-    // AppRoot brings its own router.
-    container: appContainer(),
-    router: false,
-  });
-  // Agent history is read only after "Find my projects".
-  await page.getByRole("button", { name: "Find my projects", exact: true }).click();
-  await expect
-    .element(page.getByRole("button", { name: "Review all 1", exact: true }))
-    .toBeVisible();
-  await page.getByRole("button", { name: "Review all 1", exact: true }).click();
-  await expect.element(page.getByRole("img", { name: "Pi", exact: true })).toBeVisible();
-  await expect.element(page.getByRole("img", { name: "Claude Code", exact: true })).toBeVisible();
-  await expect.element(page.getByRole("img", { name: "Codex", exact: true })).toBeVisible();
-  await page.getByText("Import projects and their threads", { exact: true }).click();
-  await page.getByRole("button", { name: "Import threads and start", exact: true }).click();
-  await expect
-    .element(page.getByText("Could not import thread history.", { exact: true }))
-    .toBeVisible();
-  await vi.waitFor(() => expect(scan).toHaveBeenCalledTimes(2));
-
-  expect(importSessions).toHaveBeenCalledTimes(1);
-  await expect
-    .element(page.getByRole("heading", { name: /You're set\.|Set up your agents\./ }))
-    .not.toBeInTheDocument();
-  await vi.waitFor(() => expect(router.state.location.pathname).not.toBe("/welcome"));
-  changed = false;
-  await router.navigate({ to: "/welcome" });
-  await expect
-    .element(page.getByRole("heading", { name: /You're set\.|Set up your agents\./ }))
-    .toBeVisible();
-  const findProjects = page.getByRole("button", { name: "Find my projects", exact: true });
-  const reviewAll = page.getByRole("button", { name: "Review all 1", exact: true });
-  const importRow = page.getByText("Import projects and their threads", { exact: true });
-  await vi.waitFor(() => {
-    if (!findProjects.query() && !reviewAll.query() && !importRow.query())
-      throw new Error("waiting");
-  });
-  if (findProjects.query()) await findProjects.click();
-  await vi.waitFor(() => {
-    if (!reviewAll.query() && !importRow.query()) throw new Error("waiting");
-  });
-  if (reviewAll.query()) await reviewAll.click();
-  await importRow.click();
-  await page.getByRole("button", { name: "Import threads and start", exact: true }).click();
-  await expect
-    .element(page.getByText("Imported 2 threads. 1 thread could not be imported.", { exact: true }))
-    .toBeVisible();
-  expect(importSessions).toHaveBeenCalledTimes(2);
-  expect(importSessions).toHaveBeenLastCalledWith({
-    projectId: PROJECT_ID,
-    expectedWorkspaceRoot: "/workspace/render",
-  });
-  await expect
-    .element(page.getByRole("heading", { name: /You're set\.|Set up your agents\./ }))
-    .not.toBeInTheDocument();
-});
-
 it("a new draft does not load its reserved thread before the server lists it", async () => {
-  await using _viewport = await appViewport();
   using _environment = installFakeEnvironment([]);
   using fetchSpy = vi.spyOn(globalThis, "fetch");
   __setClientSettingsForTests({
@@ -275,7 +128,6 @@ it("a new draft does not load its reserved thread before the server lists it", a
   await router.load();
   await using _app = await render(<AppRoot router={router} />, {
     // AppRoot brings its own router.
-    container: appContainer(),
     router: false,
   });
   await expect.element(page.getByTestId("composer-editor")).toBeVisible();
@@ -287,6 +139,50 @@ it("a new draft does not load its reserved thread before the server lists it", a
     .filter((url) => url.includes(`/api/orchestration/threads/${threadId}/`));
   // A 404 here marks the thread deleted, and the view never loads it once the send creates it.
   expect(threadRequests).toEqual([]);
+});
+
+it("a first New worktree send reaches launch while Git status is pending", async () => {
+  using _environment = installFakeEnvironment([]);
+  using _layoutCommands = answerRpc(WS_METHODS.workspaceLayoutCommands, () =>
+    Effect.succeed({ commands: [] }),
+  );
+  using launch = holdRpc<OrchestrationV2ThreadLaunchInput>(
+    ORCHESTRATION_V2_WS_METHODS.launchThread,
+    Effect.fail(new LaunchRefused()),
+  );
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  const draftId = DraftId.make("draft-git-status-pending");
+  useComposerDraftStore
+    .getState()
+    .setProjectDraftThreadId(scopeProjectRef(ENVIRONMENT_ID, PROJECT_ID), draftId, {
+      threadId: ThreadId.make("thread-git-status-pending"),
+      envMode: "worktree",
+      workspaceExplicit: true,
+    });
+  const router = getRouter(createMemoryHistory({ initialEntries: [`/draft/${draftId}`] }));
+  await router.load();
+  await using _app = await render(<AppRoot router={router} />, { router: false });
+  const editor = page.getByTestId("composer-editor");
+  await expect.element(editor).toBeVisible();
+  await expect.element(page.getByText("render", { exact: true }).first()).toBeVisible();
+  await userEvent.click(editor);
+  await insertText("Start without waiting for status");
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() => expect(launch.calls).toHaveLength(1));
+  expect(launch.calls[0]?.workspaceStrategy).toEqual({ type: "worktree" });
+  const projectCheck = page.getByText("Check project and base branch", { exact: true }).first();
+  await expect.element(projectCheck).toBeVisible();
+  const setup = page.getByRole("region", { name: "Worktree setup" });
+  await expect.element(setup.getByText("Check out files")).toBeVisible();
+  await expect.element(setup.getByText("Start agent")).toBeVisible();
+  await userEvent.click(setup.getByRole("button", { name: "Details" }));
+  await expect.element(setup.getByText("Project", { exact: true })).toBeVisible();
+  launch.release();
+  await expect.element(projectCheck).not.toBeInTheDocument();
+  await expect.element(editor).toHaveTextContent("Start without waiting for status");
 });
 
 it.each(["image only", "text with an image"] as const)(
@@ -379,91 +275,9 @@ it.each(["image only", "text with an image"] as const)(
   },
 );
 
-it("answers a pending question while an oversized message draft is set aside", async () => {
-  await using _viewport = await appViewport();
-  const thread = threadWithHistory("oversized-question-draft", 0);
-  using _environment = installFakeEnvironment([thread]);
-  __setClientSettingsForTests({
-    ...DEFAULT_CLIENT_SETTINGS,
-    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
-  });
-  const target = scopeThreadRef(ENVIRONMENT_ID, thread.id);
-  const oversizedDraft = "x".repeat(PROVIDER_SEND_TURN_MAX_INPUT_CHARS + 1);
-  const router = getRouter(
-    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
-  );
-  await router.load();
-  // AppRoot owns the router.
-  await using _app = await render(<AppRoot router={router} />, {
-    container: appContainer(),
-    router: false,
-  });
-  await expect.element(page.getByTestId("composer-editor")).toBeVisible();
-
-  const requestId = RuntimeRequestId.make("oversized-draft-question");
-  const nodeId = NodeId.make("oversized-draft-node");
-  const now = DateTime.makeUnsafe("2026-03-17T19:12:28.000Z");
-  await act(async () => {
-    await emitThreadEvent(thread.id, {
-      type: "runtime-request.updated",
-      payload: {
-        id: requestId,
-        nodeId,
-        providerTurnId: null,
-        nativeRequestRef: null,
-        kind: "user_input",
-        status: "pending",
-        responseCapability: { type: "message" },
-        createdAt: now,
-        resolvedAt: null,
-      },
-    });
-    await emitThreadEvent(thread.id, {
-      type: "turn-item.updated",
-      payload: {
-        id: TurnItemId.make("oversized-draft-question-card"),
-        threadId: thread.id,
-        runId: null,
-        nodeId,
-        providerThreadId: null,
-        providerTurnId: null,
-        nativeItemRef: null,
-        parentItemId: null,
-        ordinal: 0,
-        status: "completed",
-        title: null,
-        startedAt: now,
-        completedAt: now,
-        updatedAt: now,
-        type: "user_input_request",
-        requestId,
-        questions: [
-          {
-            id: "scope",
-            header: "Scope",
-            question: "Which scope should we use?",
-            options: [],
-            initialAnswer: "Composer",
-          },
-        ],
-      },
-    });
-  });
-  await expect.element(page.getByText("Which scope should we use?", { exact: true })).toBeVisible();
-  await act(() => {
-    useComposerDraftStore.getState().setPrompt(target, oversizedDraft);
-  });
-  await expect.element(page.getByText(/Prompt is 1 character over/)).not.toBeInTheDocument();
-  await page.getByRole("button", { name: "Answer", exact: true }).click();
-  await expect.element(page.getByRole("button", { name: /Submitting/ }).first()).toBeVisible();
-  expect(useComposerDraftStore.getState().getComposerDraft(target)?.prompt).toBe(oversizedDraft);
-});
-
 it.each(["new", "existing"] as const)(
   "Enter while an image compresses shows a cancellable banner, cancels on edit or Esc, and still sends after leaving a %s thread",
   async (kind) => {
-    // On a phone the redesign collapses an existing thread's composer; this case types into it.
-    await using _viewport = await appViewport();
     const thread = threadWithHistory(`upload-wait-${kind}`, 1);
     const other = threadWithHistory(`upload-wait-other-${kind}`, 1);
     using _environment = installFakeEnvironment(kind === "existing" ? [thread, other] : [other], {
@@ -552,9 +366,9 @@ it.each(["new", "existing"] as const)(
 );
 
 it("a file picked after the phone composer collapses still attaches", async () => {
-  await using _viewport = await appViewport(390, 844);
   const thread = threadWithHistory("thread-40993", 1);
   using _environment = installFakeEnvironment([thread]);
+  await page.viewport(390, 844);
   __setClientSettingsForTests({
     ...DEFAULT_CLIENT_SETTINGS,
     onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
@@ -565,13 +379,12 @@ it("a file picked after the phone composer collapses still attaches", async () =
   await router.load();
   await using _app = await render(<AppRoot router={router} />, {
     // AppRoot brings its own router.
-    container: appContainer(),
     router: false,
   });
   using _uploads = acceptAttachmentUploads();
   const editor = page.getByTestId("composer-editor");
   await expect.element(page.getByText(`Answer 0 for ${thread.id}.`)).toBeVisible();
-  await userEvent.click(page.getByRole("button", { name: "Expand composer" }));
+  await userEvent.click(editor);
   await expect.element(page.getByRole("button", { name: "Attach files" })).toBeVisible();
   const input = document.querySelector<HTMLInputElement>(
     'form[data-chat-composer-form] input[type="file"]',
@@ -579,28 +392,17 @@ it("a file picked after the phone composer collapses still attaches", async () =
   expect(input).not.toBeNull();
 
   // Opening the native picker blurs the editor, which collapses the phone composer.
-  await vi.waitFor(() => {
-    const surface = document.querySelector("[data-chat-composer-mobile-collapsed]");
-    if (surface?.getAttribute("data-chat-composer-mobile-collapsed") !== "true") {
-      const editorEl = editor.element() as HTMLElement;
-      editorEl.focus();
-      editorEl.blur();
-    }
-    expect(surface?.getAttribute("data-chat-composer-mobile-collapsed")).toBe("true");
-  });
+  (editor.element() as HTMLElement).blur();
   await expect.element(page.getByRole("button", { name: "Attach files" })).not.toBeInTheDocument();
   const files = new DataTransfer();
   files.items.add(new File([PNG], "picked.png", { type: "image/png" }));
   input!.files = files.files;
   input!.dispatchEvent(new Event("change", { bubbles: true }));
 
-  await expect.element(page.getByRole("button", { name: "Preview picked.png" })).toBeVisible();
-  await userEvent.click(page.getByRole("button", { name: "Expand composer" }));
   await expect.element(page.getByRole("img", { name: "picked.png" })).toBeVisible();
 });
 
 it("a stashed prompt ending in a file chip restores with the chip", async () => {
-  await using _viewport = await appViewport();
   using _environment = installFakeEnvironment([]);
   __setClientSettingsForTests({
     ...DEFAULT_CLIENT_SETTINGS,
@@ -616,7 +418,6 @@ it("a stashed prompt ending in a file chip restores with the chip", async () => 
   await router.load();
   await using _app = await render(<AppRoot router={router} />, {
     // AppRoot brings its own router.
-    container: appContainer(),
     router: false,
   });
   const chip = page.getByRole("button", { name: "Preview package.json" });
@@ -682,7 +483,6 @@ it("a draft opened with a pull request chip starts with the caret after the chip
 });
 
 it("a rejected send leaves the timeline when a new draft was typed meanwhile", async () => {
-  await using _viewport = await appViewport();
   const thread = threadWithHistory("rejected-send", 1);
   using _environment = installFakeEnvironment([thread], {
     acceptCommands: true,
@@ -698,7 +498,6 @@ it("a rejected send leaves the timeline when a new draft was typed meanwhile", a
   await router.load();
   await using _app = await render(<AppRoot router={router} />, {
     // AppRoot brings its own router.
-    container: appContainer(),
     router: false,
   });
   await expect.element(page.getByText(`Answer 0 for ${thread.id}.`)).toBeVisible();
@@ -720,7 +519,6 @@ it("a rejected send leaves the timeline when a new draft was typed meanwhile", a
 });
 
 it("Enter on an empty prompt resumes an interrupted thread", async () => {
-  await using _viewport = await appViewport();
   const history = threadWithHistory("interrupted", 1);
   const interruptedRun = { ...history.runs[0]!, status: "interrupted" as const };
   const thread = { ...history, runs: [interruptedRun] };
@@ -735,7 +533,6 @@ it("Enter on an empty prompt resumes an interrupted thread", async () => {
   await router.load();
   await using _app = await render(<AppRoot router={router} />, {
     // AppRoot brings its own router.
-    container: appContainer(),
     router: false,
   });
   await expect.element(page.getByRole("button", { name: "Resume thread" })).toBeVisible();
@@ -752,9 +549,6 @@ it("Enter on an empty prompt resumes an interrupted thread", async () => {
 
 it("/side sends the draft's attachments and context, and keeps them when it does not start", async () => {
   await page.viewport(1400, 900);
-  // Side chats an earlier test left in the pane layout would count as open tabs.
-  useLayoutStore.getState().reset();
-  using _layout = { [Symbol.dispose]: () => useLayoutStore.getState().reset() };
   const thread = threadWithHistory("side-attachments", 1);
   let holdFork = false;
   using _environment = installFakeEnvironment([thread], {
@@ -847,6 +641,83 @@ it("/side sends the draft's attachments and context, and keeps them when it does
       "/side what is this?",
     ]),
   );
+});
+
+it("/side in a thread pop-out starts nothing and keeps the draft", async () => {
+  const thread = threadWithHistory("side-popout", 1);
+  const threadRef = scopeThreadRef(ENVIRONMENT_ID, thread.id);
+  using _environment = installFakeEnvironment([thread], { acceptCommands: true });
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  const router = getRouter(
+    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
+  );
+  await router.load();
+  await using _app = await render(<AppRoot router={router} />, {
+    // AppRoot brings its own router.
+    router: false,
+  });
+  await expect.element(page.getByText(`Answer 0 for ${thread.id}.`)).toBeVisible();
+  const prompt = "/side what is this?";
+  useComposerDraftStore.getState().setPrompt(threadRef, prompt);
+
+  expect(await openThreadPopout(threadRef, () => import("./threadPopoutChat"))).toBe(true);
+  const popout = threadPopoutWindow(threadRef)!.document;
+  const send = await vi.waitFor(() => {
+    const button = popout.querySelector<HTMLButtonElement>('button[type="submit"]');
+    expect(button?.disabled).toBe(false);
+    return button!;
+  });
+  send.click();
+
+  // The text once went to the thread as an ordinary message.
+  await vi.waitFor(() =>
+    expect(`${document.body.textContent}${popout.body.textContent}`).toContain(
+      "Side chat not started",
+    ),
+  );
+  expect(dispatchedCommands().map((sent) => sent.type)).not.toContain("message.dispatch");
+  expect(readComposerDraftPrompt(threadRef)).toBe(prompt);
+});
+
+it("copies the Markdown selected in a thread pop-out", async () => {
+  const thread = threadWithHistory("copy-popout", 1);
+  const threadRef = scopeThreadRef(ENVIRONMENT_ID, thread.id);
+  using _environment = installFakeEnvironment([thread]);
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  const router = getRouter(
+    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
+  );
+  await router.load();
+  await using _app = await render(<AppRoot router={router} />, {
+    // AppRoot brings its own router.
+    router: false,
+  });
+  const answer = `Answer 0 for ${thread.id}.`;
+  await expect.element(page.getByText(answer)).toBeVisible();
+
+  expect(await openThreadPopout(threadRef, () => import("./threadPopoutChat"))).toBe(true);
+  const popout = threadPopoutWindow(threadRef)!.document;
+  const paragraph = await vi.waitFor(() => {
+    const match = [...popout.querySelectorAll("p")].find((p) => p.textContent === answer);
+    expect(match).toBeDefined();
+    return match!;
+  });
+  const range = popout.createRange();
+  range.selectNodeContents(paragraph);
+  const selection = popout.getSelection()!;
+  selection.removeAllRanges();
+  selection.addRange(range);
+  const clipboardData = new DataTransfer();
+  paragraph.dispatchEvent(new ClipboardEvent("copy", { bubbles: true, clipboardData }));
+
+  // The handler once read the main window's selection and left the copy to the browser.
+  expect(clipboardData.getData("text/plain")).toBe(answer);
 });
 
 it("shows and accepts a suggested prompt on touch-only iPad and collapsed phone composers", async () => {
@@ -1061,9 +932,34 @@ it("pastes oversized local files as path chips in full access and keeps the limi
     .not.toBeInTheDocument();
 });
 
+it("opening the right panel keeps the chat on screen", async () => {
+  const thread = threadWithHistory("thread-panel", 1);
+  using _environment = installFakeEnvironment([thread]);
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  await page.viewport(1400, 900);
+  const router = getRouter(
+    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
+  );
+  await router.load();
+  await using _app = await render(<AppRoot router={router} />, {
+    // AppRoot brings its own router.
+    router: false,
+  });
+  await expect.element(page.getByTestId("composer-editor")).toBeVisible();
+
+  act(() => useRightPanelStore.getState().open(scopeThreadRef(ENVIRONMENT_ID, thread.id), "diff"));
+
+  // The chat once rendered forever here, and the app's error screen replaced both.
+  await vi.waitFor(() =>
+    expect(document.querySelector("[data-active-tab='true']")).toHaveTextContent("Diff"),
+  );
+  await expect.element(page.getByTestId("composer-editor")).toBeVisible();
+});
+
 it("leaves a deleted thread's link when the environment has no other threads", async () => {
-  useLayoutStore.getState().reset();
-  using _layout = { [Symbol.dispose]: () => useLayoutStore.getState().reset() };
   const deleted = { ...threadWithHistory("thread-deleted", 1), deleted: true as const };
   using _environment = installFakeEnvironment([deleted]);
   __setClientSettingsForTests({
@@ -1089,7 +985,7 @@ it("leaves a deleted thread's link when the environment has no other threads", a
   expect(await leftDeletedThread).toBe("/");
 });
 
-it("a delegated thread names its source by the environment's current name", async () => {
+it("a delegated thread names its source by the environment's current name in both places", async () => {
   // The source was renamed after it delegated, and this client is connected to it.
   const delegated = {
     ...threadWithHistory("thread-delegated", 1),
@@ -1116,6 +1012,7 @@ it("a delegated thread names its source by the environment's current name", asyn
   });
 
   await expect.element(page.getByText("Subagent of")).toBeVisible();
-  await expect.element(page.getByText("Parent on Render scenarios")).toBeVisible();
-  await expect.element(page.getByText(/^From /)).not.toBeInTheDocument();
+  await expect
+    .element(page.getByText(/^From /), { timeout: 5_000 })
+    .toHaveTextContent("From Render scenarios");
 });

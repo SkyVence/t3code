@@ -1,6 +1,7 @@
 import { type RuntimeRequestId, type ScopedThreadRef } from "@t3tools/contracts";
 import { markdownProseDirection, textDirection } from "~/textDirection";
-import { T, useGT } from "gt-react";
+import { useGT } from "gt-react";
+import { CheckIcon, MessageCircleQuestionIcon } from "lucide-react";
 import {
   memo,
   use,
@@ -13,33 +14,19 @@ import {
 import { BackgroundThreadContext } from "./backgroundThread";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { type PendingUserInput } from "../../session-logic";
-import {
-  countPendingUserInputQuestions,
-  type PendingUserInputDraftAnswer,
-} from "@t3tools/client-runtime/state/pending-user-input";
+import type { PendingUserInputDraftAnswer } from "@t3tools/client-runtime/state/pending-user-input";
 import { derivePendingUserInputProgress } from "../../pendingUserInput";
-import { CheckIcon, MessageCircleQuestionMarkIcon } from "lucide-react";
-import { Button } from "../ui/button";
+import { CheckboxMark } from "../ui/checkbox";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
+import { Kbd } from "../ui/kbd";
 import { cn, isMacPlatform } from "~/lib/utils";
 import { isEditableFocused } from "~/lib/editableFocus";
+import { useOwnerWindow } from "~/lib/ownerWindow";
 import { isInSideChatPane } from "~/lib/sideChatPane";
-import { useLayoutPaneFocusedRef } from "../../layout/layoutPaneContext";
 import { ComposerBanner } from "./ComposerBanner";
 import ChatMarkdown from "../ChatMarkdown";
-import { ComposerRequestCard, useRequestCardEnterShortcut } from "./ComposerRequestCard";
-
-/** Enablement of the card's Answer / Next action, derived by the composer. */
-export interface PendingUserInputPrimaryAction {
-  questionIndex: number;
-  isLastQuestion: boolean;
-  canAdvance: boolean;
-  isResponding: boolean;
-  isComplete: boolean;
-}
 
 interface PendingUserInputPanelProps {
-  actionsInComposer?: boolean;
   pendingUserInputs: PendingUserInput[];
   cwd: string | undefined;
   threadRef: ScopedThreadRef;
@@ -51,18 +38,11 @@ interface PendingUserInputPanelProps {
   onToggleOption: (questionId: string, optionValue: string) => boolean;
   onAdvance: () => void;
   onDismiss: (requestId: RuntimeRequestId) => void;
-  /** Provider display name for the header, such as "Codex". */
+  /** The provider asking, such as "Codex", for the card's heading. */
   providerLabel?: string | null;
-  /** Answer / Next and Previous live in the card when these are set. */
-  primaryAction?: PendingUserInputPrimaryAction | null;
-  onSubmit?: () => void;
-  onPrevious?: () => void;
-  /** "Let me write an answer": the composer is the answer field, so this focuses it. */
-  onWriteAnswer?: () => void;
 }
 
 export const ComposerPendingUserInputPanel = memo(function ComposerPendingUserInputPanel({
-  actionsInComposer = false,
   pendingUserInputs,
   cwd,
   threadRef,
@@ -74,10 +54,6 @@ export const ComposerPendingUserInputPanel = memo(function ComposerPendingUserIn
   onAdvance,
   onDismiss,
   providerLabel = null,
-  primaryAction = null,
-  onSubmit,
-  onPrevious,
-  onWriteAnswer,
 }: PendingUserInputPanelProps) {
   if (pendingUserInputs.length === 0) return null;
   const activePrompt = pendingUserInputs[0];
@@ -86,9 +62,7 @@ export const ComposerPendingUserInputPanel = memo(function ComposerPendingUserIn
   return (
     <ComposerPendingUserInputCard
       key={activePrompt.requestId}
-      actionsInComposer={actionsInComposer}
       prompt={activePrompt}
-      questionCount={countPendingUserInputQuestions(pendingUserInputs)}
       cwd={cwd}
       threadRef={threadRef}
       disabled={disabled}
@@ -99,18 +73,12 @@ export const ComposerPendingUserInputPanel = memo(function ComposerPendingUserIn
       onAdvance={onAdvance}
       onDismiss={onDismiss}
       providerLabel={providerLabel}
-      primaryAction={primaryAction}
-      onSubmit={onSubmit}
-      onPrevious={onPrevious}
-      onWriteAnswer={onWriteAnswer}
     />
   );
 });
 
 const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard({
-  actionsInComposer,
   prompt,
-  questionCount,
   cwd,
   threadRef,
   disabled,
@@ -121,14 +89,8 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
   onAdvance,
   onDismiss,
   providerLabel,
-  primaryAction,
-  onSubmit,
-  onPrevious,
-  onWriteAnswer,
 }: {
-  actionsInComposer: boolean;
   prompt: PendingUserInput;
-  questionCount: number;
   cwd: string | undefined;
   threadRef: ScopedThreadRef;
   disabled: boolean;
@@ -139,10 +101,6 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
   onAdvance: () => void;
   onDismiss: (requestId: RuntimeRequestId) => void;
   providerLabel: string | null;
-  primaryAction: PendingUserInputPrimaryAction | null;
-  onSubmit: (() => void) | undefined;
-  onPrevious: (() => void) | undefined;
-  onWriteAnswer: (() => void) | undefined;
 }) {
   const gt = useGT();
   // Message-mode requests remain answerable after their provider turn ends.
@@ -177,15 +135,6 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
     setOptimisticSingleSelect(null);
   }
 
-  const canWriteAnswer = activeQuestion?.allowCustomAnswer !== false && onWriteAnswer !== undefined;
-  const primaryDisabled =
-    !primaryAction ||
-    primaryAction.isResponding ||
-    (primaryAction.isLastQuestion ? !primaryAction.isComplete : !primaryAction.canAdvance);
-  useRequestCardEnterShortcut(
-    onSubmit && !primaryDisabled && !responseDisabled && !isCollapsed ? onSubmit : null,
-  );
-
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- clears the auto-advance timer when the question changes, input is disabled, or the panel unmounts
   useEffect(() => {
     const clearAutoAdvance = () => {
@@ -217,24 +166,16 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
 
   const selectOptionFromShortcut = useEffectEvent(handleOptionSelection);
   const backgroundThread = use(BackgroundThreadContext);
-  const handleWriteAnswer = () => {
-    if (responseDisabled) return;
-    if (autoAdvanceTimerRef.current !== null) {
-      window.clearTimeout(autoAdvanceTimerRef.current);
-      autoAdvanceTimerRef.current = null;
-    }
-    onWriteAnswer?.();
-  };
-  const writeAnswerFromShortcut = useEffectEvent((event: globalThis.KeyboardEvent) => {
-    if (!canWriteAnswer) return;
-    event.preventDefault();
-    handleWriteAnswer();
-  });
   const shortcutOptionCount =
     activeQuestion && !responseDisabled && !isCollapsed && !backgroundThread
-      ? Math.min(activeQuestion.options.length + (canWriteAnswer ? 1 : 0), 9)
+      ? Math.min(activeQuestion.options.length, 9)
       : 0;
-  const answerBoxFocused = useSyncExternalStore(subscribeToDocumentFocus, isAnswerBoxFocused);
+  // The panel's own window: a thread pop-out has its own keys and focus.
+  const ownerDocument = useOwnerWindow().document;
+  const answerBoxFocused = useSyncExternalStore(
+    (onChange) => subscribeToDocumentFocus(ownerDocument, onChange),
+    () => isComposerEditorElement(ownerDocument.activeElement),
+  );
   const shortcutBadgePrefix =
     shortcutOptionCount > 0 && answerBoxFocused
       ? isMacPlatform(navigator.platform)
@@ -242,14 +183,11 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
         : "Alt+"
       : "";
 
-  // Only the layout-focused pane's prompt answers number-key shortcuts.
-  const paneFocusedRef = useLayoutPaneFocusedRef();
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes a document keydown listener for digit shortcuts while a question is answerable
   useEffect(() => {
     if (!activeQuestion || shortcutOptionCount === 0) return;
     const handler = (event: globalThis.KeyboardEvent) => {
       if (event.defaultPrevented) return;
-      if (!paneFocusedRef.current) return;
       const target = event.target;
       if (isInSideChatPane(target)) return;
       // Focus starts in the answer box, where a bare digit types, so a modifier selects there.
@@ -271,10 +209,6 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
       }
       if (Number.isNaN(digit) || digit < 1 || digit > 9) return;
       const optionIndex = digit - 1;
-      if (optionIndex === activeQuestion.options.length) {
-        writeAnswerFromShortcut(event);
-        return;
-      }
       if (optionIndex >= activeQuestion.options.length) return;
       const option = activeQuestion.options[optionIndex];
       if (!option) return;
@@ -282,9 +216,9 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
       if (event.repeat) return;
       selectOptionFromShortcut(activeQuestion.id, option.value ?? option.label);
     };
-    document.addEventListener("keydown", handler);
-    return () => document.removeEventListener("keydown", handler);
-  }, [activeQuestion, paneFocusedRef, shortcutOptionCount]);
+    ownerDocument.addEventListener("keydown", handler);
+    return () => ownerDocument.removeEventListener("keydown", handler);
+  }, [activeQuestion, shortcutOptionCount, ownerDocument]);
 
   if (!activeQuestion) {
     return null;
@@ -300,20 +234,7 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
       .join(" "),
   );
   const questionTextAlign = promptDirection === "rtl" ? "text-right" : "text-left";
-  const writeOptionKey =
-    activeQuestion.options.length < 9 ? activeQuestion.options.length + 1 : null;
-  const hint = customAnswerActive
-    ? gt`Your answer is ready to submit.`
-    : activeQuestion.multiSelect
-      ? gt`Select one or more options.`
-      : gt`Select one option.`;
-  const primaryLabel = primaryAction?.isResponding
-    ? gt`Submitting…`
-    : primaryAction && !primaryAction.isLastQuestion
-      ? gt({ context: "button that goes to the next question" })`Next`
-      : prompt.questions.length > 1
-        ? gt`Submit answers`
-        : gt({ context: "verb, submits the answer to a question" })`Answer`;
+  const topic = questionTopic(activeQuestion.header);
 
   return (
     <Collapsible
@@ -323,78 +244,86 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
       onOpenChange={(open) => {
         setCollapsedQuestionId(open ? null : activeQuestion.id);
       }}
-      render={<ComposerRequestCard.Root data-chat-composer-request-card="question" />}
     >
-      <ComposerRequestCard.Header
-        render={
-          <CollapsibleTrigger
-            render={<button type="button" />}
-            title={
-              isCollapsed
-                ? gt`Show the question and its options`
-                : gt`Hide the question and its options`
-            }
-            data-pending-user-input-toggle={isCollapsed ? "collapsed" : "expanded"}
-          />
+      <CollapsibleTrigger
+        render={<ComposerBanner.Row render={<button type="button" />} />}
+        title={
+          isCollapsed
+            ? gt`Show the question and its options`
+            : gt`Hide the question and its options`
         }
-        icon={<MessageCircleQuestionMarkIcon className="text-ring" />}
-        title={gt({ context: "heading of a question the agent asks" })`Question`}
-        sub={
-          isCollapsed ? (
+        data-pending-user-input-toggle={isCollapsed ? "collapsed" : "expanded"}
+        className="px-4 py-1.5"
+      >
+        {/* The heading names what this is and who asks; folded, it carries the question instead. */}
+        <ComposerBanner.Content className="gap-1.5">
+          <MessageCircleQuestionIcon
+            aria-hidden
+            className="size-3.5 shrink-0 text-muted-foreground"
+          />
+          <span className="shrink-0 font-medium text-foreground/85">
+            {gt({ context: "heading of a question the agent asks" })`Question`}
+          </span>
+          {isCollapsed ? (
             <span
-              className={questionTextAlign}
+              className={cn("min-w-0 flex-1 truncate text-muted-foreground", questionTextAlign)}
               dir={markdownProseDirection(activeQuestion.question)}
             >
               {activeQuestion.question}
             </span>
-          ) : providerLabel ? (
-            gt`${{ provider: providerLabel }} needs an answer`
           ) : (
-            gt`The agent needs an answer`
-          )
-        }
-        trailing={
-          <>
-            {questionCount > 1 ? (
-              <ComposerRequestCard.Counter index={questionIndex + 1} total={questionCount} />
-            ) : null}
-            <ComposerBanner.ToggleIcon expanded={!isCollapsed} />
-            {prompt.dismissible ? (
-              <ComposerBanner.Dismiss
-                render={<span role="button" tabIndex={0} />}
-                aria-label={gt`Dismiss question without answering`}
-                title={gt`Dismiss question without answering`}
-                disabled={isResponding}
-                data-pending-user-input-dismiss
-                onClick={(event) => {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  onDismiss(prompt.requestId);
-                }}
-                onKeyDown={(event) => {
-                  if (event.key !== "Enter" && event.key !== " ") return;
-                  event.preventDefault();
-                  event.stopPropagation();
-                  onDismiss(prompt.requestId);
-                }}
-              />
-            ) : null}
-          </>
-        }
-      />
+            <span
+              className="min-w-0 flex-1 truncate text-muted-foreground"
+              dir={textDirection(topic)}
+            >
+              {topic ||
+                (providerLabel
+                  ? gt`${{ provider: providerLabel }} needs an answer`
+                  : gt`The agent needs an answer`)}
+            </span>
+          )}
+        </ComposerBanner.Content>
+        <ComposerBanner.Actions className="gap-0">
+          {prompt.questions.length > 1 ? (
+            <ComposerBanner.Count>
+              {questionIndex + 1}/{prompt.questions.length}
+            </ComposerBanner.Count>
+          ) : null}
+          <ComposerBanner.ToggleIcon expanded={!isCollapsed} />
+          {prompt.dismissible ? (
+            <ComposerBanner.Dismiss
+              render={<span role="button" tabIndex={0} />}
+              aria-label={gt`Dismiss question without answering`}
+              title={gt`Dismiss question without answering`}
+              disabled={isResponding}
+              data-pending-user-input-dismiss
+              onClick={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                onDismiss(prompt.requestId);
+              }}
+              onKeyDown={(event) => {
+                if (event.key !== "Enter" && event.key !== " ") return;
+                event.preventDefault();
+                event.stopPropagation();
+                onDismiss(prompt.requestId);
+              }}
+            />
+          ) : null}
+        </ComposerBanner.Actions>
+      </CollapsibleTrigger>
       <CollapsiblePanel>
         <ComposerBanner.Scroll>
-          <div className="flex min-w-0 flex-col gap-1 wrap-anywhere">
-            <ComposerRequestCard.Body>
-              <ChatMarkdown
-                text={activeQuestion.question}
-                cwd={cwd}
-                threadRef={threadRef}
-                lineBreaks
-                className={cn("text-foreground", questionTextAlign)}
-              />
-            </ComposerRequestCard.Body>
-            <ComposerRequestCard.Well density="options">
+          <ComposerBanner.Body className="ps-11 pe-4 pb-2 wrap-anywhere sm:ps-10.5">
+            <ChatMarkdown
+              text={activeQuestion.question}
+              cwd={cwd}
+              threadRef={threadRef}
+              lineBreaks
+              className={cn("pt-0.5 text-foreground/85", questionTextAlign)}
+            />
+            {/* The options sit in one box, each a row led by its number key. */}
+            <div className="mt-1.5 flex min-w-0 flex-col rounded-lg border border-border bg-background p-1 empty:hidden">
               {activeQuestion.options.map((option, index) => {
                 const optionValue = option.value ?? option.label;
                 const isOptimisticallySelected =
@@ -402,165 +331,78 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
                   optimisticSingleSelect.optionValue === optionValue;
                 const isSelected =
                   isOptimisticallySelected || draftSelectedOptions?.[index] === true;
+                const className = cn(
+                  questionTextAlign,
+                  "group flex w-full items-start gap-2.5 rounded-md px-2.5 py-2 outline-none transition-colors duration-150 focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary/25",
+                  isSelected
+                    ? "bg-foreground/5 text-foreground"
+                    : "text-foreground/85 hover:bg-muted/30",
+                  (disabled || isResponding) && "opacity-50 cursor-not-allowed",
+                  !disabled && !isResponding && "cursor-pointer",
+                );
+                // The h-5 slots match the label's line box, so the key and the mark stay on its first line.
+                const content = (
+                  <>
+                    {index < 9 ? (
+                      <span className="flex h-5 min-w-5 shrink-0 items-center justify-center">
+                        <Kbd>{`${shortcutBadgePrefix}${index + 1}`}</Kbd>
+                      </span>
+                    ) : null}
+                    <div className="min-w-0 flex-1 flex flex-col gap-0.5">
+                      <span className="text-sm font-medium" dir={textDirection(option.label)}>
+                        {option.label}
+                      </span>
+                      {option.description && option.description !== option.label ? (
+                        <span
+                          className="text-secondary-label text-2xs"
+                          dir={textDirection(option.description)}
+                        >
+                          {option.description}
+                        </span>
+                      ) : null}
+                    </div>
+                    <span className="pointer-events-none flex h-5 shrink-0 items-center">
+                      {activeQuestion.multiSelect ? (
+                        <CheckboxMark checked={isSelected} variant="contrast" />
+                      ) : isSelected ? (
+                        <CheckIcon aria-hidden className="size-3.5" />
+                      ) : null}
+                    </span>
+                  </>
+                );
+                // The preview sits outside the button: it can hold links, and a click on a single-select option advances.
                 return (
-                  // The preview sits outside the row: it can hold links, and a click on a single-select option advances.
                   <div key={`${activeQuestion.id}:${optionValue}`}>
-                    <QuestionOptionRow
-                      textAlign={questionTextAlign}
-                      label={option.label}
-                      description={
-                        option.description && option.description !== option.label
-                          ? option.description
-                          : null
-                      }
-                      multiSelect={activeQuestion.multiSelect === true}
-                      selected={isSelected}
-                      shortcutKey={index < 9 ? index + 1 : null}
-                      shortcutPrefix={shortcutBadgePrefix}
+                    <button
+                      type="button"
+                      aria-pressed={isSelected}
                       disabled={disabled || isResponding}
-                      onSelect={() => handleOptionSelection(activeQuestion.id, optionValue)}
-                    />
+                      onClick={() => {
+                        handleOptionSelection(activeQuestion.id, optionValue);
+                      }}
+                      className={className}
+                    >
+                      {content}
+                    </button>
                     {option.preview ? (
                       <ChatMarkdown
                         text={option.preview}
                         cwd={cwd}
                         threadRef={threadRef}
                         lineBreaks
-                        className="ps-8.5 pe-2 pb-1.5 text-meta text-foreground/70"
+                        className="ps-10 pe-2 pb-1.5 text-xs text-foreground/70"
                       />
                     ) : null}
                   </div>
                 );
               })}
-              {canWriteAnswer ? (
-                <QuestionOptionRow
-                  textAlign={questionTextAlign}
-                  label={gt`Let me write an answer`}
-                  description={customAnswerActive ? progress.customAnswer.trim() : null}
-                  multiSelect={activeQuestion.multiSelect === true}
-                  selected={customAnswerActive}
-                  shortcutKey={writeOptionKey}
-                  shortcutPrefix={shortcutBadgePrefix}
-                  disabled={responseDisabled}
-                  onSelect={handleWriteAnswer}
-                />
-              ) : null}
-            </ComposerRequestCard.Well>
-          </div>
+            </div>
+          </ComposerBanner.Body>
         </ComposerBanner.Scroll>
-        <ComposerRequestCard.Footer>
-          <span className="min-w-0 truncate text-dim-foreground">{hint}</span>
-          <ComposerRequestCard.Spacer />
-          {prompt.dismissible ? (
-            <Button
-              size="sm"
-              variant="secondary"
-              disabled={isResponding}
-              onClick={() => onDismiss(prompt.requestId)}
-            >
-              <T>Skip</T>
-            </Button>
-          ) : null}
-          {!actionsInComposer && onPrevious && questionIndex > 0 ? (
-            <Button
-              size="sm"
-              variant="secondary"
-              disabled={primaryAction?.isResponding ?? isResponding}
-              onClick={onPrevious}
-            >
-              {gt({ context: "button that goes to the previous question" })`Previous`}
-            </Button>
-          ) : null}
-          {!actionsInComposer && onSubmit ? (
-            <Button
-              size="sm"
-              variant="default"
-              disabled={primaryDisabled || responseDisabled}
-              aria-keyshortcuts="Enter"
-              onClick={onSubmit}
-            >
-              {primaryLabel}
-              <ComposerRequestCard.EnterKey />
-            </Button>
-          ) : null}
-        </ComposerRequestCard.Footer>
       </CollapsiblePanel>
     </Collapsible>
   );
 });
-
-function QuestionOptionRow({
-  textAlign,
-  label,
-  description,
-  multiSelect,
-  selected,
-  shortcutKey,
-  shortcutPrefix,
-  disabled,
-  onSelect,
-}: {
-  textAlign: "text-left" | "text-right";
-  label: string;
-  description: string | null;
-  multiSelect: boolean;
-  selected: boolean;
-  shortcutKey: number | null;
-  shortcutPrefix: string;
-  disabled: boolean;
-  onSelect: () => void;
-}) {
-  const className = cn(
-    textAlign,
-    "group flex w-full items-center gap-2.5 rounded-row px-2.5 py-2 text-foreground outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-    selected ? "bg-selection-neutral" : "bg-transparent hover:surface-ghost-hover",
-    disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer",
-  );
-  return (
-    <button
-      type="button"
-      role={multiSelect ? "checkbox" : "radio"}
-      aria-checked={selected}
-      disabled={disabled}
-      onClick={onSelect}
-      className={className}
-    >
-      {shortcutKey !== null ? (
-        <kbd className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-kbd surface-raised px-1 text-micro text-muted-foreground tabular-nums">
-          {`${shortcutPrefix}${shortcutKey}`}
-        </kbd>
-      ) : null}
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="text-body" dir={textDirection(label)}>
-          {label}
-        </span>
-        {description ? (
-          <span
-            className="line-clamp-2 text-caption text-dim-foreground"
-            dir={textDirection(description)}
-          >
-            {description}
-          </span>
-        ) : null}
-      </span>
-      {multiSelect ? (
-        <span
-          aria-hidden
-          className={cn(
-            "flex size-4 shrink-0 items-center justify-center rounded-kbd border border-foreground/55",
-            selected ? "surface-gloss-on text-primary-foreground" : "surface-well",
-          )}
-        >
-          {selected ? <CheckIcon className="size-3" /> : null}
-        </span>
-      ) : (
-        <span aria-hidden className="flex size-4 shrink-0 items-center justify-center">
-          {selected ? <CheckIcon className="size-3.5" /> : null}
-        </span>
-      )}
-    </button>
-  );
-}
 
 function isComposerEditorElement(target: EventTarget | null): boolean {
   return (
@@ -570,17 +412,13 @@ function isComposerEditorElement(target: EventTarget | null): boolean {
   );
 }
 
-function subscribeToDocumentFocus(onChange: () => void) {
-  document.addEventListener("focusin", onChange);
-  document.addEventListener("focusout", onChange);
+function subscribeToDocumentFocus(doc: Document, onChange: () => void) {
+  doc.addEventListener("focusin", onChange);
+  doc.addEventListener("focusout", onChange);
   return () => {
-    document.removeEventListener("focusin", onChange);
-    document.removeEventListener("focusout", onChange);
+    doc.removeEventListener("focusin", onChange);
+    doc.removeEventListener("focusout", onChange);
   };
-}
-
-function isAnswerBoxFocused(): boolean {
-  return isComposerEditorElement(document.activeElement);
 }
 
 // Option+digit, plus Control+digit on macOS; the digit comes from event.code. Numpad is excluded
@@ -595,4 +433,10 @@ function answerBoxShortcutDigit(event: globalThis.KeyboardEvent): number {
   if (optionDigit && isMac && /^[!-/:-~]$/.test(event.key)) return Number.NaN;
   const match = /^Digit([1-9])$/.exec(event.code);
   return match ? Number(match[1]) : Number.NaN;
+}
+
+// Providers with no topic send "Question" or "Question 2" as the header; that is not a topic.
+function questionTopic(header: string): string {
+  const topic = header.trim();
+  return /^question(\s+\d+)?$/i.test(topic) ? "" : topic;
 }

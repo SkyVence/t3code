@@ -41,38 +41,6 @@ function setup() {
   onDelete.mockReset();
 }
 
-function request(name: string, error?: string): ProjectScriptEditorRequest {
-  return {
-    scriptId: name,
-    initial: { ...EMPTY_PROJECT_SCRIPT_INPUT, name, command: `run-${name}` },
-    ...(error === undefined ? {} : { error }),
-  };
-}
-
-describe("project action editor save lifecycle", () => {
-  it("records the submit shortcut without submitting the action", async () => {
-    setup();
-    await using screen = await render(null);
-    await open(screen, request("build"));
-    const keybinding = document.querySelector<HTMLInputElement>("#script-keybinding")!;
-    await act(async () => {
-      keybinding.dispatchEvent(
-        new KeyboardEvent("keydown", {
-          key: "Enter",
-          code: "Enter",
-          ctrlKey: true,
-          metaKey: true,
-          bubbles: true,
-          cancelable: true,
-        }),
-      );
-    });
-    expect(keybinding.value).toContain("enter");
-    expect(onSubmit).not.toHaveBeenCalled();
-    expect(onClose).not.toHaveBeenCalled();
-  });
-});
-
 describe("project action editor keybinding capture", () => {
   it("captures modified shortcuts, clears on bare Backspace/Delete, ignores IME composition, and lets bare Escape close", async () => {
     setup();
@@ -95,6 +63,24 @@ describe("project action editor keybinding capture", () => {
     await expect.element(field).toHaveValue("alt+delete");
     await userEvent.keyboard("{Delete}");
     await expect.element(field).toHaveValue("");
+
+    const metaKey = mod === "Meta";
+    for (const [key, code, expected] of [
+      ["л", "KeyK", "mod+k"],
+      ["#", "Backslash", "mod+#"],
+    ] as const) {
+      const keydown = new KeyboardEvent("keydown", {
+        key,
+        code,
+        metaKey,
+        ctrlKey: !metaKey,
+        bubbles: true,
+      });
+      await act(() => {
+        field.element().dispatchEvent(keydown);
+      });
+      await expect.element(field).toHaveValue(expected);
+    }
 
     await userEvent.keyboard("{Shift>}{Escape}{/Shift}");
     await expect.element(field).toHaveValue("shift+esc");

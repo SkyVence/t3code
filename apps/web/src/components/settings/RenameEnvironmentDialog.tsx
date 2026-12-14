@@ -96,6 +96,7 @@ function RenameEnvironmentForm({
           </Label>
           <Input
             id="environment-label"
+            dir="auto"
             value={name}
             onChange={(event) =>
               setDraft(event.target.value === target.label ? null : event.target.value)
@@ -105,11 +106,11 @@ function RenameEnvironmentForm({
             disabled={saving || blocked !== null}
             autoFocus
           />
-          {blocked !== null ? <p className="text-body text-muted-foreground">{blocked}</p> : null}
+          {blocked !== null ? <p className="text-sm text-muted-foreground">{blocked}</p> : null}
         </div>
       </DialogPanel>
       <DialogFooter>
-        <DialogClose render={<Button type="button" variant="secondary" />}>
+        <DialogClose render={<Button type="button" variant="outline" />}>
           <T>Cancel</T>
         </DialogClose>
         <Button type="submit" disabled={!canSave}>

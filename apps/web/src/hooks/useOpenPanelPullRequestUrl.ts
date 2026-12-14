@@ -1,15 +1,15 @@
+import { pullRequestReferenceHostTarget } from "@t3tools/client-runtime/change-request-links";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { EnvironmentId, ProjectId, type ScopedThreadRef } from "@t3tools/contracts";
 import { AsyncResult, type AtomRegistry } from "effect/reactivity";
 
 import {
-  pullRequestReferenceHostTarget,
   readPullRequestDetailSnapshot,
   resolvePullRequestReferenceHost,
 } from "../components/pullRequest/pullRequestDetail.logic";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { selectActiveRightPanelSurface, useRightPanelStore } from "../rightPanelStore";
-import { useProject, useQuietThreadShell } from "../state/entities";
+import { useProject } from "../state/entities";
 import { environmentProjects } from "../state/projects";
 import { pullRequestEnvironment } from "../state/pullRequests";
 import { useEnvironmentQuery } from "../state/query";
@@ -71,27 +71,9 @@ export function useOpenPanelPullRequestUrl(threadRef: ScopedThreadRef | null) {
           reference,
         )
       : null;
-  const threadShell = useQuietThreadShell(requestedReference ? threadRef : null);
-  const threadMatchedUrl = (() => {
-    if (!requestedReference || !threadShell) return null;
-    const repoLower = requestedReference.repository.toLowerCase();
-    const matches = (
-      entry: { readonly repository: string; readonly number: number } | null | undefined,
-    ) =>
-      entry != null &&
-      entry.number === requestedReference.number &&
-      entry.repository.toLowerCase() === repoLower;
-    return (
-      threadShell.pullRequests?.find(matches)?.url ??
-      (matches(threadShell.linkedPullRequest) ? threadShell.linkedPullRequest?.url : null) ??
-      (matches(threadShell.branchPullRequest) ? threadShell.branchPullRequest?.url : null) ??
-      null
-    );
-  })();
   const fallbackUrl = reference
     ? (requestedReference?.url ??
-      pullRequestReferenceHostTarget(reference, project?.repositoryIdentity).url ??
-      threadMatchedUrl)
+      pullRequestReferenceHostTarget(reference, project?.repositoryIdentity).url)
     : undefined;
   const detail = useEnvironmentQuery(
     reference && environmentId
