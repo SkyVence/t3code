@@ -97,6 +97,8 @@ type SessionKey = {
   readonly grantId: string | null;
   readonly cloudProvider: CloudSpeechProvider | undefined;
   readonly cloudModel: CloudSpeechModelId | undefined;
+  /** The custom endpoint URL the grant consented to. */
+  readonly cloudEndpoint: string | undefined;
 };
 
 const SILENT_ACTIVITY: VoiceInputSessionActivity = { level: 0, levels: 0, preview: null };
@@ -209,6 +211,7 @@ export class VoiceInputSession {
           prepared: key.prepared,
           cloudProvider: key.cloudProvider,
           cloudModel: key.cloudModel,
+          cloudEndpoint: key.cloudEndpoint,
           onText: (preview) => {
             if (!this.disposed) this.publishActivity({ ...this.activity, preview });
           },
@@ -450,7 +453,8 @@ function sameKey(session: VoiceInputSession, key: SessionKey): boolean {
     session.key.prepared === key.prepared &&
     session.key.grantId === key.grantId &&
     session.key.cloudProvider === key.cloudProvider &&
-    session.key.cloudModel === key.cloudModel
+    session.key.cloudModel === key.cloudModel &&
+    session.key.cloudEndpoint === key.cloudEndpoint
   );
 }
 
@@ -499,22 +503,23 @@ export function useRetainedVoiceInputSession(input: {
   readonly onDevice?: boolean | undefined;
   readonly cloudProvider?: CloudSpeechProvider | undefined;
   readonly cloudModel?: CloudSpeechModelId | undefined;
+  readonly cloudEndpoint?: string | undefined;
 }) {
   const [rawAudio] = useRawAudioChoice();
   const recording = useSyncExternalStore(subscribeRegistry, activeRecording);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- retain raw capture independently of changes to the transcription destination
   useEffect(() => (recording ? retainVoiceInputSession(recording.key) : undefined), [recording]);
-  const { cloudProvider, cloudModel } = input;
+  const { cloudProvider, cloudModel, cloudEndpoint } = input;
   const prepared = input.onDevice ? null : input.prepared;
   const grantId = input.onDevice || prepared ? input.grantId : null;
   const ready = grantId !== null || rawAudio === true;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- retains the shared recording session for this destination while mounted
   useEffect(() => {
     if (!ready || typeof navigator === "undefined") return;
-    return retainVoiceInputSession({ prepared, grantId, cloudProvider, cloudModel });
-  }, [ready, prepared, grantId, cloudProvider, cloudModel]);
+    return retainVoiceInputSession({ prepared, grantId, cloudProvider, cloudModel, cloudEndpoint });
+  }, [ready, prepared, grantId, cloudProvider, cloudModel, cloudEndpoint]);
   const destinationSession = useSyncExternalStore(subscribeRegistry, () =>
-    ready ? findSession({ prepared, grantId, cloudProvider, cloudModel }) : null,
+    ready ? findSession({ prepared, grantId, cloudProvider, cloudModel, cloudEndpoint }) : null,
   );
   return { session: recording ?? destinationSession, destinationSession };
 }
