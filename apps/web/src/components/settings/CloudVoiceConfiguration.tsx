@@ -567,9 +567,9 @@ export function CloudVoiceConfiguration({
                         />
                         <p id="voice-cloud-endpoint-help" className="text-sm text-muted-foreground">
                           <T>
-                            An OpenAI-compatible base URL such as https://example.com/v1, or the full
-                            URL to post recordings to. Use https unless the endpoint is on a network
-                            you trust.
+                            An OpenAI-compatible base URL such as https://example.com/v1, or the
+                            full URL to post recordings to. Use https unless the endpoint is on a
+                            network you trust.
                           </T>
                         </p>
                         {postUrl ? (
