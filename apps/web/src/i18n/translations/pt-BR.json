@@ -16363,14 +16363,6 @@
     " com acesso ao ditado para continuar."
   ],
   "1d33877ef8ea3559": "Tentar carregar a chave de API novamente",
-  "ac17621b48da9bb1": [
-    "Atualize ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " para usar o ditado do OpenRouter."
-  ],
   "d7acad5dde4c1d1b": "Verificando se há uma chave de API…",
   "8257030da7a4ad4e": "Modelo",
   "e3202f9db28aaf1c": [
@@ -23645,7 +23637,6 @@
     ["environment"],
     " enviará sua gravação para o endpoint personalizado configurado."
   ],
-  "917a4fde1c0f4874": "Atualize os servidores mais antigos para salvar esta configuração.",
   "220f6bed6351bfc5": "Insira a chave novamente para a nova URL.",
   "e80a38cee0a0fa8b": "Remover o ditado personalizado?",
   "2688388da1e61c69": "Gerenciar o ditado personalizado",

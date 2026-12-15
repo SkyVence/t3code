@@ -16133,14 +16133,6 @@
     " with dictation access to continue."
   ],
   "1d33877ef8ea3559": "Retry loading API key",
-  "ac17621b48da9bb1": [
-    "Update ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " to use OpenRouter dictation."
-  ],
   "d7acad5dde4c1d1b": "Checking for an API key…",
   "8257030da7a4ad4e": "Model",
   "e3202f9db28aaf1c": [
@@ -23332,7 +23324,6 @@
     ["environment"],
     " sends your recording to the custom endpoint configured on it."
   ],
-  "917a4fde1c0f4874": "Update older servers to save this setting.",
   "220f6bed6351bfc5": "Enter the key again for the new URL.",
   "e80a38cee0a0fa8b": "Remove custom dictation?",
   "2688388da1e61c69": "Manage custom dictation",

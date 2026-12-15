@@ -16408,14 +16408,6 @@
     " avec l’accès à la dictée pour continuer."
   ],
   "1d33877ef8ea3559": "Réessayer de charger la clé API",
-  "ac17621b48da9bb1": [
-    "Mettez à jour ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " pour utiliser la dictée OpenRouter."
-  ],
   "d7acad5dde4c1d1b": "Recherche d’une clé API…",
   "8257030da7a4ad4e": "Modèle",
   "e3202f9db28aaf1c": [
@@ -23744,7 +23736,6 @@
     ["environment"],
     " envoie votre enregistrement au point de terminaison personnalisé configuré."
   ],
-  "917a4fde1c0f4874": "Mettez à jour les anciens serveurs pour enregistrer ce paramètre.",
   "220f6bed6351bfc5": "Saisissez à nouveau la clé pour la nouvelle URL.",
   "e80a38cee0a0fa8b": "Supprimer la dictée personnalisée ?",
   "2688388da1e61c69": "Gérer la dictée personnalisée",

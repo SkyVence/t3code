@@ -16399,14 +16399,6 @@
     ", um fortzufahren."
   ],
   "1d33877ef8ea3559": "Laden des API-Schlüssels wiederholen",
-  "ac17621b48da9bb1": [
-    "Aktualisiere ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ", um OpenRouter-Diktat zu nutzen."
-  ],
   "d7acad5dde4c1d1b": "Es wird nach einem API-Schlüssel gesucht…",
   "8257030da7a4ad4e": "Modell",
   "e3202f9db28aaf1c": [
@@ -23699,7 +23691,6 @@
     ["environment"],
     " deine Aufnahme an den dafür konfigurierten benutzerdefinierten Endpunkt."
   ],
-  "917a4fde1c0f4874": "Aktualisiere ältere Server, um diese Einstellung zu speichern.",
   "220f6bed6351bfc5": "Gib den Schlüssel für die neue URL erneut ein.",
   "e80a38cee0a0fa8b": "Benutzerdefiniertes Diktat entfernen?",
   "2688388da1e61c69": "Benutzerdefiniertes Diktat verwalten",

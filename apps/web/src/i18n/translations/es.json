@@ -16323,14 +16323,6 @@
     " con acceso al dictado para continuar."
   ],
   "1d33877ef8ea3559": "Reintentar la carga de la clave de API",
-  "ac17621b48da9bb1": [
-    "Actualiza ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " para usar el dictado con OpenRouter."
-  ],
   "d7acad5dde4c1d1b": "Buscando una clave de API…",
   "8257030da7a4ad4e": "Modelo",
   "e3202f9db28aaf1c": [
@@ -23636,7 +23628,6 @@
     ["environment"],
     " enviará tu grabación al endpoint personalizado configurado."
   ],
-  "917a4fde1c0f4874": "Actualiza los servidores antiguos para guardar este ajuste.",
   "220f6bed6351bfc5": "Introduce la clave de nuevo para la nueva URL.",
   "e80a38cee0a0fa8b": "¿Eliminar el dictado personalizado?",
   "2688388da1e61c69": "Gestionar el dictado personalizado",
