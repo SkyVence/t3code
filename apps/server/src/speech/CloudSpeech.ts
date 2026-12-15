@@ -18,6 +18,7 @@ import {
   type CloudSpeechKeys,
   type CloudSpeechProvider,
   EnvironmentSpeechTranscriptionResult,
+  type SpeechAudioEncoding,
   type SpeechTranscriptionOptions,
   customSpeechTranscriptionsUrl,
 } from "@t3tools/contracts";
@@ -308,6 +309,7 @@ export class CloudSpeech extends Context.Service<
       options: SpeechTranscriptionOptions,
       model?: string | undefined,
       endpoint?: string | undefined,
+      encoding?: SpeechAudioEncoding,
     ) => Effect.Effect<string, CloudSpeechError | SpeechInvalidAudioError | ServerSettingsError>;
   }
 >()("t3/speech/CloudSpeech") {}
@@ -582,7 +584,7 @@ export const layer = Layer.effect(
             Stream.mapEffect((line) => decodeElevenLabsTimedChunk(line)),
             Stream.map((chunk) => ({
               audio: chunk.audio_base64
-                ? Uint8Array.from(Buffer.from(chunk.audio_base64, "base64"))
+                ? Buffer.from(chunk.audio_base64, "base64")
                 : new Uint8Array(0),
               alignment: chunk.alignment ?? null,
             })),
@@ -797,6 +799,7 @@ export const layer = Layer.effect(
         options: SpeechTranscriptionOptions,
         model?: string,
         endpoint?: string,
+        encoding: SpeechAudioEncoding = "float32",
       ) {
         const source = (yield* credentials)[provider];
         if (!source) return yield* new CloudSpeechError({ provider, reason: "missing-key" });
@@ -813,8 +816,16 @@ export const layer = Layer.effect(
           provider === "custom" ? (yield* settings.getSettings).cloudSpeechCustomModel : "";
         if (provider === "custom" && !customUrl)
           return yield* new CloudSpeechError({ provider, reason: "model-unavailable" });
-        const samples = yield* Effect.try({
-          try: () => decodeSpeechPcm(pcm),
+        // PCM16 goes straight into the WAV container without a Float32 widening round-trip.
+        const wavInput = yield* Effect.try({
+          try: (): Float32Array | { readonly s16le: Uint8Array } => {
+            if (encoding === "pcm16") {
+              if (pcm.byteLength === 0 || pcm.byteLength % Int16Array.BYTES_PER_ELEMENT !== 0)
+                throw new Error("Invalid PCM16 audio.");
+              return { s16le: pcm };
+            }
+            return decodeSpeechPcm(pcm);
+          },
           catch: () =>
             new SpeechInvalidAudioError({
               byteLength: pcm.byteLength,
@@ -828,7 +839,7 @@ export const layer = Layer.effect(
           source,
           (reason, cause) => new CloudSpeechError({ provider, reason, cause }),
         );
-        const audio = encodeSpeechWav(samples).buffer;
+        const audio = encodeSpeechWav(wavInput).buffer;
         const request = HttpClientRequest.post(
           provider === "custom" ? customUrl! : endpoints[provider].url,
         ).pipe(
