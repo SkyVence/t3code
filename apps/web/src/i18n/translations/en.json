@@ -16159,14 +16159,6 @@
     " with dictation access to continue."
   ],
   "1d33877ef8ea3559": "Retry loading API key",
-  "ac17621b48da9bb1": [
-    "Update ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " to use OpenRouter dictation."
-  ],
   "d7acad5dde4c1d1b": "Checking for an API key…",
   "8257030da7a4ad4e": "Model",
   "e3202f9db28aaf1c": [
@@ -23441,7 +23433,6 @@
   "1d39176684bf17b3": "Couldn't insert skill instructions. Choose a complete, readable local skill file.",
   "215ec8bfe5df602c": "Still inserting skill instructions into this message.",
   "3f03e263cdc77407": "Send again once they appear in the draft.",
-  "c5f83d20a9dc96d6": "MCP servers apply to the whole environment. Select All projects to change them.",
   "1cd0a32c541d9d2c": [
     "After you stop, ",
     ["environment"],

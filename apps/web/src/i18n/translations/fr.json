@@ -16434,14 +16434,6 @@
     " avec l’accès à la dictée pour continuer."
   ],
   "1d33877ef8ea3559": "Réessayer de charger la clé API",
-  "ac17621b48da9bb1": [
-    "Mettez à jour ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " pour utiliser la dictée OpenRouter."
-  ],
   "d7acad5dde4c1d1b": "Recherche d’une clé API…",
   "8257030da7a4ad4e": "Modèle",
   "e3202f9db28aaf1c": [
@@ -23851,7 +23843,6 @@
   "1d39176684bf17b3": "Impossible d'insérer les instructions de la compétence. Choisissez un fichier de compétence local complet et lisible.",
   "215ec8bfe5df602c": "Insertion des instructions de la compétence dans ce message en cours.",
   "3f03e263cdc77407": "Renvoyez quand elles apparaissent dans le brouillon.",
-  "c5f83d20a9dc96d6": "Les serveurs MCP s'appliquent à tout l'environnement. Sélectionnez Tous les projets pour les modifier.",
   "1cd0a32c541d9d2c": [
     "Une fois l’enregistrement terminé, ",
     ["environment"],
