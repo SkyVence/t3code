@@ -13368,9 +13368,6 @@
   "35191466396e93e0": ["现在 +", ["percent"], "%"],
   "eb1790e015a8b351": ["+", ["percent"], "% 即将重置"],
   "8e371011c030c973": [["duration"], " 后 +", ["percent"], "%"],
-  "e383e5fef833243b": "重命名分组",
-  "56a4f42d7088ad75": "监控",
-  "51501c6c2d5a471e": "后台任务",
   "daac360334c954b6": "Set up this endpoint in T3 Code on web or desktop",
   "1cd0a32c541d9d2c": [
     "After you stop, ",

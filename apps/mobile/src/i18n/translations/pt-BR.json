@@ -14531,8 +14531,6 @@
   "35191466396e93e0": ["+", ["percent"], "% agora"],
   "eb1790e015a8b351": ["+", ["percent"], "% Renova em instantes"],
   "8e371011c030c973": ["+", ["percent"], "% em ", ["duration"]],
-  "56a4f42d7088ad75": "Monitor",
-  "51501c6c2d5a471e": "Tarefa em segundo plano",
   "daac360334c954b6": "Set up this endpoint in T3 Code on web or desktop",
   "1cd0a32c541d9d2c": [
     "After you stop, ",
