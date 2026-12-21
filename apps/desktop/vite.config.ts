@@ -36,6 +36,17 @@ const publicConfigDefine = {
   __T3CODE_BUILD_RELEASE_REPOSITORY__: JSON.stringify(resolveReleaseRepository(repoEnv)),
 };
 
+// vp pack uses Rolldown directly, without Vite's ?raw loader.
+const rawAssets: Rolldown.Plugin = {
+  name: "t3code:raw-assets",
+  async load(id) {
+    if (!id.endsWith("?raw")) return null;
+    const file = id.slice(0, -4);
+    this.addWatchFile(file);
+    return { code: await this.fs.readFile(file, { encoding: "utf8" }), moduleType: "text" };
+  },
+};
+
 const PAGE_WORLD_MODULE = /[\\/]src[\\/]preview[\\/]PageWorld\.ts$/;
 
 /**
@@ -113,6 +124,7 @@ export default defineConfig({
       },
       outputOptions: { codeSplitting: false },
       entry: ["src/main.ts"],
+      plugins: [rawAssets],
       clean: true,
       deps: {
         alwaysBundle: (id) => !id.startsWith("node:") && !isMainProcessExternal(id),

@@ -412,8 +412,8 @@ effectIt.effect(
                   Redacted.isRedacted(key) &&
                   Redacted.value(key) === "fixture";
               }),
-            transcribe: (provider, _pcm, _options, model, endpoint) => {
-              transcribe(provider, model, endpoint);
+            transcribe: (provider, bytes, _options, model, endpoint, encoding) => {
+              transcribe(provider, model, endpoint, encoding, bytes);
               return Effect.fail(
                 new CloudSpeechError({
                   provider,
@@ -502,7 +502,28 @@ effectIt.effect(
         provider: "openai",
         reason: "rejected-key",
       });
-      expect(transcribe).toHaveBeenLastCalledWith("openai", undefined, undefined);
+      expect(transcribe).toHaveBeenLastCalledWith(
+        "openai",
+        undefined,
+        undefined,
+        "float32",
+        new Uint8Array(4),
+      );
+      const recording = new TextEncoder().encode("....ftypM4A ...");
+      const compressed = encodeSpeechPcmRequest(recording, DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS);
+      const header = new DataView(compressed.buffer);
+      header.setUint32(0, header.getUint32(0, true) + 0x4000_0000, true);
+      const sendRecording = () =>
+        call("openai/transcribe", {
+          method: "POST",
+          headers: { "content-type": "application/octet-stream" },
+          body: compressed,
+        });
+      expect((yield* sendRecording()).status).toBe(422);
+      expect(transcribe).toHaveBeenLastCalledWith("openai", undefined, undefined, "m4a", recording);
+      compressed.fill(0, -recording.length);
+      expect((yield* sendRecording()).status).toBe(400);
+      expect(transcribe).toHaveBeenCalledTimes(2);
       const catalog = yield* call("openrouter/models");
       expect(yield* Effect.promise(() => catalog.json())).toEqual({
         models: [{ id: "acme/transcribe-1", name: "Acme Transcribe" }],
@@ -518,7 +539,13 @@ effectIt.effect(
       expect((yield* call("openrouter/transcribe?model=acme%2Ftranscribe-1", audio)).status).toBe(
         422,
       );
-      expect(transcribe).toHaveBeenLastCalledWith("openrouter", "acme/transcribe-1", undefined);
+      expect(transcribe).toHaveBeenLastCalledWith(
+        "openrouter",
+        "acme/transcribe-1",
+        undefined,
+        "float32",
+        new Uint8Array(4),
+      );
       // The consenting endpoint travels with the recording, so the server can re-check it.
       expect(
         (yield* call(
@@ -530,6 +557,8 @@ effectIt.effect(
         "custom",
         undefined,
         "http://localhost:8080/v2/dictate",
+        "float32",
+        new Uint8Array(4),
       );
       // A malformed endpoint is rejected before anything reaches the speech service.
       expect((yield* call("custom/transcribe?endpoint=ftp%3A%2F%2Fhost%2Fv1", audio)).status).toBe(

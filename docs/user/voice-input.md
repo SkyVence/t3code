@@ -6,15 +6,15 @@ Dictate into the composer, citation comments, diff/file annotations, PR comments
 
 Turn on **Settings → Voice → Raw audio** on this device to record a message for a model that accepts audio. Press **Send** while recording to stop and send in one step. To review the recording first, press **Stop**. You can remove it or keep typing. When you send, your text and recording go together in one message. The recording skips transcription and transcript cleanup. Once sent, it stays in the thread for playback.
 
-Dictation is the default. It still applies to other editors and models that don’t advertise audio support. You can also attach an existing `.wav` file.
+Dictation is the default. It still applies to other editors and models that don’t advertise audio support. You can also attach an existing `.wav` or `.m4a` file.
 
 - With a ChatGPT sharing connection, Codex uses dictation even when **Raw audio** is on. With a Codex CLI connection, you can send recordings to models that support audio.
 - [Antigravity](./providers-antigravity.md#skills-and-attachments) supports WAV and other audio formats up to 20 MiB per file.
-- [ACP Registry and local ACP agents](./providers-acp.md) that advertise audio prompts receive up to 10 MiB of WAV audio per message. Other files remain available by path.
+- [ACP Registry and local ACP agents](./providers-acp.md) that advertise audio prompts receive up to 10 MiB of WAV audio per message. If FFmpeg is available on the host, T3 Code can convert AAC recordings in M4A files to WAV within that limit. Other files remain available by path.
 
 ## Choose where audio goes
 
-These destinations apply to dictation. With **Raw audio**, the WAV can upload to the thread’s environment as soon as it’s attached. The agent receives it when you send the message.
+These destinations apply to dictation. With **Raw audio**, the recording can upload to the thread’s environment as soon as it’s attached. The agent receives it when you send the message.
 
 - **Web and desktop**: When T3 Code runs on the computer you are using (the desktop app, or a browser on `localhost`), the first microphone press picks that computer, downloads its speech model once, and keeps your audio there. Anywhere else, dictation waits until you choose a destination in **Settings → Voice → Transcribe with**, which is also where you change it:
   - **On this Mac (Apple Speech)** (macOS 26+ desktop): Transcribes locally on your Mac (silence filtering and filler removal unavailable; dictionary applies only with cleanup enabled).
@@ -22,6 +22,8 @@ These destinations apply to dictation. With **Raw audio**, the WAV can upload to
   - **Cloud providers (OpenAI, Grok Voice Transcribe, OpenRouter, ElevenLabs)**: Configure an API key (or [secret reference](./secrets.md)) on an environment to forward recordings to that provider. For OpenRouter you can choose **Sign in with OpenRouter** instead of pasting a key. Dictation starts on a default OpenRouter model; each user can pick another from its live STT catalog in **Settings → Voice**, and T3 Code requests zero data retention.
   - **Custom endpoint**: Point the environment at your own transcription server from web or desktop. Enter an OpenAI-compatible base URL such as `https://stt.example.com/v1` (recordings go to its `/audio/transcriptions` route), or the full URL of any other route, such as `https://api.example.com/v2/dictate`, which is used as given. Give it a name, such as `Office Whisper`, and add an optional model and an API key. The key is sent as a Bearer token, the recording as a multipart `file` field, and the transcript is read from `text` in the response. Use `https` unless the server is on a network you trust: plain `http` sends the key unencrypted. Every device paired with the environment, mobile included, then lists the endpoint under that name and can choose it without the key, because the environment sends the request. Changing the URL removes the saved key, so enter it again, and stops dictation on every device until the custom endpoint is chosen again. T3 Code cannot verify what a custom endpoint retains, so only point it at servers you trust.
 - **Mobile (iOS and Android)**: Transcribes on-device by default (iOS 26+ or Android 12+ with compatible Google speech services; first use may download a speech model, then works offline). To transcribe on a paired environment or cloud provider instead, configure **Settings → Voice → Transcribe on**. Keep T3 Code open while dictating on Android.
+
+When a client sends an M4A recording for local transcription, the host needs FFmpeg on its PATH to decode it. Cloud dictation can forward M4A without FFmpeg.
 
 ## Where settings live
 
