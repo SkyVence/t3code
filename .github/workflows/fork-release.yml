@@ -251,9 +251,9 @@ jobs:
         run: |
           set -euo pipefail
           tar -xzf release-cli/t3-*-linux-x64.tar.gz -C "$RUNNER_TEMP"
-          grep -qaF "$T3CODE_CLERK_PUBLISHABLE_KEY" "$RUNNER_TEMP"/t3-*-linux-x64/t3 || { echo "::error::The CLI lacks the Clerk key."; exit 1; }
+          grep -qaF "$T3CODE_CLERK_PUBLISHABLE_KEY" "$RUNNER_TEMP/t3-linux-x64/t3" || { echo "::error::The CLI lacks the Clerk key."; exit 1; }
           appimage="$(ls release-desktop/*.AppImage | head -1)"
-          (cd "$RUNNER_TEMP" && "$GITHUB_WORKSPACE/$appimage" --appimage-extract resources/app.asar >/dev/null)
+          (cd "$RUNNER_TEMP" && "$GITHUB_WORKSPACE/$appimage" --appimage-extract >/dev/null)
           grep -qaF "$T3CODE_CLERK_PUBLISHABLE_KEY" "$RUNNER_TEMP/squashfs-root/resources/app.asar" || { echo "::error::The desktop app lacks the Clerk key."; exit 1; }
           ls release-desktop/nightly-linux.yml
 
