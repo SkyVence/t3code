@@ -177,6 +177,7 @@ export type PartitionableThread = Pick<
   | "hasPendingUserInput"
   | "id"
   | "interactionMode"
+  | "launchedFrom"
   | "latestRun"
   | "latestUserAuthoredMessageAt"
   | "latestUserMessageAt"
@@ -273,13 +274,17 @@ export function partitionThreadList<T extends PartitionableThread>(
       snoozed: isSnoozed,
       settled: isSettled,
       pinned: isPinned,
-      // A group stays in place while its members work, so its threads never wait in Working.
+      // A group stays in place while its members work, so its threads never wait in Working. A
+      // thread an assistant started is the exception: its work must not vanish into the group the
+      // assistant keeps, which is where a manager's children would otherwise sit unread.
       working:
         !isSnoozed &&
         !isSettled &&
         !isPinned &&
         workingShelfEnabled &&
-        !thread.group &&
+        (thread.launchedFrom === undefined || thread.launchedFrom === null
+          ? thread.group === undefined
+          : true) &&
         checkWorking(thread),
     });
     pushToSection(section, thread, pinned, active, working, snoozed, settled);

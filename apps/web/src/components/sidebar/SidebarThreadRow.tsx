@@ -31,6 +31,7 @@ import {
   workingDurationShownMs,
 } from "@t3tools/client-runtime/state/models";
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
+import { threadStartedBy } from "@t3tools/client-runtime/thread-origin";
 import { secondTick, toServerClock } from "@t3tools/client-runtime/clock";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
@@ -1513,6 +1514,26 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       <SquarePenIcon aria-hidden className={draftPenClassName} />
     </SharedTooltipTrigger>
   ) : null;
+  // The thread started this one, so a manager's children read as its work wherever they sit.
+  const startedBy = threadStartedBy(thread);
+  const startedByTitle = startedBy?.title?.trim() ?? "";
+  const startedByIndicator =
+    startedBy === null ? null : (
+      <SharedTooltipTrigger
+        render={
+          <span
+            role="img"
+            aria-label={gt`Started by ${{ title: startedByTitle }}`}
+            data-testid={`sidebar-started-by-${thread.id}`}
+            className="inline-flex min-w-0 shrink items-center gap-1 text-2xs text-muted-foreground/70"
+          />
+        }
+        label={<>{gt`Started by ${{ title: startedByTitle }}`}</>}
+      >
+        <BotIcon aria-hidden className="size-3 shrink-0" />
+        {startedByTitle === "" ? null : <span className="truncate">{startedByTitle}</span>}
+      </SharedTooltipTrigger>
+    );
   const showPin =
     props.isPinned && (!sortable?.isDragging || (props.dragOverPinned && props.dropVerb === null));
   const pinIndicator = showPin ? (
@@ -2016,6 +2037,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             {outline && shows("projectIcon") ? projectFavicon : null}
             {draftIndicator}
             {title}
+            {startedByIndicator}
             {outline ? (
               // The title keeps most of the line: a long machine name truncates first.
               <span className="flex max-w-[40%] min-w-0 items-center gap-1.5">

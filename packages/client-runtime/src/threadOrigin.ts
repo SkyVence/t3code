@@ -79,6 +79,22 @@ export function resolveThreadOrigin(
   return null;
 }
 
+/**
+ * The assistant that started `thread`, read from what a list holds: its shell. A thread whose
+ * agent launched this one names it there, so a row can say which assistant it is from without
+ * loading the whole projection.
+ */
+export function threadStartedBy(thread: {
+  readonly environmentId: EnvironmentId;
+  readonly launchedFrom?: OrchestrationV2ThreadReference | null | undefined;
+}): { readonly ref: ScopedThreadRef; readonly title: string | null } | null {
+  if (thread.launchedFrom == null) return null;
+  return {
+    ref: threadReferenceRef(thread.launchedFrom, thread.environmentId),
+    title: thread.launchedFrom.title ?? null,
+  };
+}
+
 /** Whether a notice's summary names something at this spot: in quotes, or as one of a list. */
 const isListedName = (text: string, start: number, end: number) =>
   /(?:[:,] |[("])$/u.test(text.slice(0, start)) && /^(?:[,)"]|$)/u.test(text.slice(end));
