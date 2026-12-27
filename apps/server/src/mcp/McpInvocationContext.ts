@@ -279,6 +279,16 @@ export const hiddenWhileThreadGroupsOff = (): boolean => {
   return scope?.threadGroups === true;
 };
 
+/**
+ * `McpSchema.EnabledWhen` for a tool that acts as the calling thread and needs it to be in a group,
+ * such as the board it shares. Discovery only: the handler refuses the call too.
+ */
+export const hiddenWithoutThreadGroup = (): boolean => {
+  const fiber = Fiber.getCurrent();
+  const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
+  return scope?.thread !== undefined && scope.threadGroups === true;
+};
+
 /** `McpSchema.EnabledWhen` for agent feedback tools, for every client including `t3 feedback`. */
 export const hiddenWhileFeedbackOff = (): boolean => {
   const fiber = Fiber.getCurrent();

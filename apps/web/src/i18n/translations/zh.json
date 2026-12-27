@@ -12192,5 +12192,7 @@
   "01335e078627544e": "兼容 OpenAI 的基础 URL（例如 https://example.com/v1），或发送录音的完整 URL。除非端点位于你信任的网络中，否则请使用 https。",
   "5499d39f2ec56029": ["录音将发送到 ", { "i": 1, "v": "v" }],
   "242717485ad57422": "请输入 http 或 https URL。",
-  "d0f01651e96f01c9": "作为 model 字段发送。如果端点不需要，请留空。"
+  "d0f01651e96f01c9": "作为 model 字段发送。如果端点不需要，请留空。",
+  "69f835a6991cf55a": [["count", "plural", { "one": ["Used the group board ", ["count"], " time"], "other": ["Used the group board ", ["count"], " times"] }]],
+  "c71b0d912c86b919": [["count", "plural", { "one": ["Tried to use the group board ", ["count"], " time"], "other": ["Tried to use the group board ", ["count"], " times"] }]]
 }

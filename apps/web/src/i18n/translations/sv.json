@@ -12905,5 +12905,7 @@
   "01335e078627544e": "En OpenAI-kompatibel bas-URL som https://example.com/v1, eller den fullständiga URL som inspelningar ska skickas till. Använd https om inte slutpunkten finns i ett nätverk du litar på.",
   "5499d39f2ec56029": ["Inspelningar skickas till ", { "i": 1, "v": "v" }],
   "242717485ad57422": "Ange en http- eller https-URL.",
-  "d0f01651e96f01c9": "Skickas som fältet model. Lämna tomt om slutpunkten inte tar emot något."
+  "d0f01651e96f01c9": "Skickas som fältet model. Lämna tomt om slutpunkten inte tar emot något.",
+  "69f835a6991cf55a": [["count", "plural", { "one": ["Used the group board ", ["count"], " time"], "other": ["Used the group board ", ["count"], " times"] }]],
+  "c71b0d912c86b919": [["count", "plural", { "one": ["Tried to use the group board ", ["count"], " time"], "other": ["Tried to use the group board ", ["count"], " times"] }]]
 }

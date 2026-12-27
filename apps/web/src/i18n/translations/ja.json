@@ -13247,5 +13247,7 @@
   "01335e078627544e": "https://example.com/v1 のような OpenAI 互換のベース URL、または録音の送信先となる完全な URL。信頼できるネットワーク上のエンドポイントでない限り https を使用してください。",
   "5499d39f2ec56029": ["録音の送信先: ", { "i": 1, "v": "v" }],
   "242717485ad57422": "http または https の URL を入力してください。",
-  "d0f01651e96f01c9": "model フィールドとして送信されます。エンドポイントが必要としない場合は空欄のままにしてください。"
+  "d0f01651e96f01c9": "model フィールドとして送信されます。エンドポイントが必要としない場合は空欄のままにしてください。",
+  "69f835a6991cf55a": [["count", "plural", { "one": ["Used the group board ", ["count"], " time"], "other": ["Used the group board ", ["count"], " times"] }]],
+  "c71b0d912c86b919": [["count", "plural", { "one": ["Tried to use the group board ", ["count"], " time"], "other": ["Tried to use the group board ", ["count"], " times"] }]]
 }

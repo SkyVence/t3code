@@ -1426,6 +1426,29 @@ export function summarizeT3ToolCalls(
           );
       break;
     }
+    case "group-board": {
+      const count = selected.length;
+      label = done
+        ? resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Used the group board ${{ count }} time`,
+                other: part`Used the group board ${{ count }} times`,
+              },
+            )}`,
+          )
+        : resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Tried to use the group board ${{ count }} time`,
+                other: part`Tried to use the group board ${{ count }} times`,
+              },
+            )}`,
+          );
+      break;
+    }
     case "thread-organize": {
       const count = selected.length;
       label = done
