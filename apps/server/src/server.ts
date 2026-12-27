@@ -10,6 +10,7 @@ import * as PullRequestSyncReactor from "./orchestration-v2/PullRequestSyncReact
 import * as AgentPullRequestEnds from "./orchestration-v2/AgentPullRequestEnds.ts";
 import * as PullRequestWatchReactor from "./orchestration-v2/PullRequestWatchReactor.ts";
 import * as DelegatedTaskQuestionReactor from "./orchestration-v2/DelegatedTaskQuestionReactor.ts";
+import * as ThreadParks from "./orchestration-v2/ThreadParks.ts";
 import * as MilestoneHub from "./milestones/MilestoneHub.ts";
 import * as OrchestrationMilestones from "./milestones/OrchestrationMilestones.ts";
 // Effect wraps this raw Node HTTP server after its startup and write-error guards attach.
@@ -1101,7 +1102,7 @@ const layerMakeRoutes = Layer.mergeAll(
   Layer.provide(
     Layer.merge(
       RemoteDelegation.layer.pipe(Layer.provide(ProjectionStoreV2.layer)),
-      LaunchNotices.layer,
+      Layer.merge(LaunchNotices.layer, ThreadParks.layer),
     ),
   ),
   // Links agents ask for: shown in a thread from /mcp, answered over WebSocket.

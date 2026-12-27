@@ -99,6 +99,7 @@ import * as ProjectHandlers from "./toolkits/project/handlers.ts";
 import { AttachmentToolkit } from "./toolkits/attachment/tools.ts";
 import * as AttachmentHandlers from "./toolkits/attachment/handlers.ts";
 import * as GroupBoard from "./GroupBoard.ts";
+import * as ThreadParks from "../orchestration-v2/ThreadParks.ts";
 import { BoardToolkit } from "./toolkits/board/tools.ts";
 import * as BoardHandlers from "./toolkits/board/handlers.ts";
 import { ThreadToolkit } from "./toolkits/thread/tools.ts";
@@ -1664,7 +1665,10 @@ export const layerOrchestratorToolkit = servedToolkitRegistration(
   OrchestratorHandlers.layer,
 ).pipe(Layer.provide(OrchestratorMcpService.layer), Layer.provide(ThreadMetadataMcpService.layer));
 
-export const layerThreadToolkit = servedToolkitRegistration(ThreadToolkit, ThreadHandlers.layer);
+export const layerThreadToolkit = servedToolkitRegistration(
+  ThreadToolkit,
+  ThreadHandlers.layer,
+).pipe(Layer.provide(ThreadParks.layer));
 
 export const layerBoardToolkit = servedToolkitRegistration(BoardToolkit, BoardHandlers.layer).pipe(
   Layer.provide(GroupBoard.layer),

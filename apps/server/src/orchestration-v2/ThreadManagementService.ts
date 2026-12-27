@@ -105,6 +105,7 @@ import { contextBoundaryOrdinal } from "./contextBoundary.ts";
 import * as LegacyV1ThreadImporter from "./legacy/LegacyV1ThreadImporter.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { ThreadWorktreeRestore } from "../workspace/restoreMissingWorktree.ts";
+import { answerParkedThread } from "./ParkedThreadAnswer.ts";
 import { checkOutput, outputRequestProblem, wasCutOwingOutput } from "./runOutput.ts";
 import { routineSpan } from "@t3tools/shared/observability";
 
@@ -1011,6 +1012,8 @@ const make = Effect.gen(function* () {
     const result = ensureCommandTranscripts(command).pipe(
       Effect.andThen(assertDispatchTargetEnabled(command)),
       Effect.andThen(orchestrator.dispatch(command)),
+      // A person's message answers the question their thread parked on, once.
+      Effect.tap(() => answerParkedThread(orchestrator, command)),
     );
     if (!observe || command.type !== "thread.visit" || !command.opened) return result;
     return result.pipe(
