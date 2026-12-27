@@ -33,8 +33,13 @@ as the calling thread, so a sibling appends without any permission it did not al
 the group. A human reads and appends the same board in the web app; they cannot delete from it.
 
 Persistence is `thread_group_board`, a table with no projection and no event log, because a board
-entry is not derived state: it is the thing itself. `seq` is per group and monotonic, so a reader
-can ask for what is new.
+entry is not derived state: it is the thing itself. `revision` is per group and monotonic, so a
+reader can ask for what is new without comparing timestamps.
+
+The tool surface is `t3_thread_list`'s neighbour `t3_board`, with the group taken from the calling
+thread, so no `threadId` is passed and no target is checked beyond being in the group. The web app
+still needs the read and append view described above; that is the one part of this feature a later
+change adds, and until it lands the board is reachable from the tools and not from a screen.
 
 **Acceptance.** Two sibling threads complete a handoff — one appends its findings under a key, the
 other reads that key — with neither reading the other's transcript.
@@ -51,8 +56,10 @@ parkedAt}`. A thread parks itself with `t3_thread_park` (`action: "park"`), read
 question the provider is asking, so it outlives a turn and it does not require the provider to
 support user-input requests.
 
-The row shows the thread as waiting on a human in the sidebar by marking the thread the same way a
-background task that needs the user does, which is the affordance the row already has.
+A parked thread is not yet shown as a distinct row state. That needs `parkedQuestion` on the thread
+shell, which is a field on a shared wire schema and its policy map, so it is deliberately left out
+of this change: a parked thread presents as any idle one, and the child names its question in the
+message it sends the user. Starting its turn after the answer is the same either way.
 
 Resolution is the part that was missing. A reactor watches for a **human-authored** message
 (`createdBy: "user"`) in a parked thread. The first such message resolves the park and dispatches
