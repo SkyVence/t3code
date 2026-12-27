@@ -3,7 +3,7 @@ import * as Schema from "effect/Schema";
 import { IsoDateTime, NonNegativeInt, ThreadId, TrimmedNonEmptyString } from "./baseSchemas.ts";
 
 /** How long one board entry may be. Longer text is refused, never cut. */
-export const THREAD_GROUP_BOARD_ENTRY_MAX_CHARS = 8_000;
+const THREAD_GROUP_BOARD_ENTRY_MAX_CHARS = 8_000;
 
 /** How many entries one `list` call returns without a cursor. */
 export const THREAD_GROUP_BOARD_PAGE_DEFAULT = 50;

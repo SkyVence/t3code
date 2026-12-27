@@ -1670,7 +1670,7 @@ export const layerThreadToolkit = servedToolkitRegistration(
   ThreadHandlers.layer,
 ).pipe(Layer.provide(ThreadParks.layer));
 
-export const layerBoardToolkit = servedToolkitRegistration(BoardToolkit, BoardHandlers.layer).pipe(
+const layerBoardToolkit = servedToolkitRegistration(BoardToolkit, BoardHandlers.layer).pipe(
   Layer.provide(GroupBoard.layer),
 );
 const layerWorkflowToolkit = servedToolkitRegistration(WorkflowToolkit, WorkflowHandlers.layer);

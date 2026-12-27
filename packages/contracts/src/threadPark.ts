@@ -3,10 +3,10 @@ import * as Schema from "effect/Schema";
 import { IsoDateTime, ThreadId, TrimmedNonEmptyString } from "./baseSchemas.ts";
 
 /** How long the question a thread parks on may be. Longer text is refused, never cut. */
-export const THREAD_PARK_QUESTION_MAX_CHARS = 2_000;
+const THREAD_PARK_QUESTION_MAX_CHARS = 2_000;
 /** How many choices a park may offer, and how long each may be. */
-export const THREAD_PARK_CHOICE_MAX_COUNT = 20;
-export const THREAD_PARK_CHOICE_MAX_CHARS = 200;
+const THREAD_PARK_CHOICE_MAX_COUNT = 20;
+const THREAD_PARK_CHOICE_MAX_CHARS = 200;
 
 const ParkQuestion = TrimmedNonEmptyString.check(
   Schema.isMaxLength(THREAD_PARK_QUESTION_MAX_CHARS),

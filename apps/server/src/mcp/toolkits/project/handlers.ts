@@ -4,7 +4,10 @@ import {
   linkOriginIsFenced,
   type OrchestrationV2ThreadLaunchWorkspaceStrategy,
 } from "@t3tools/contracts/orchestrationV2";
-import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
+import {
+  ORCHESTRATOR_CHILD_RESULT_SCHEMA,
+  OrchestratorMcpFailure,
+} from "@t3tools/contracts/orchestratorMcp";
 import type { Project as ProjectRecord } from "@t3tools/contracts/project";
 import type { ServerProvider } from "@t3tools/contracts/server";
 import { T3_PROJECT_FILE_NAME } from "@t3tools/contracts/t3ProjectFile";
@@ -605,7 +608,8 @@ const launchesThread = McpToolAccess.startsThreads(
                   : {}),
                 text: input.message ?? "",
                 attachments,
-                ...(input.outputSchema === undefined ? {} : { outputSchema: input.outputSchema }),
+                // A launch with a message always asks for a result, so a manager reads data back.
+                outputSchema: input.outputSchema ?? ORCHESTRATOR_CHILD_RESULT_SCHEMA,
               },
             }),
         createdBy: "agent",
