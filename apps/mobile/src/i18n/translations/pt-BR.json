@@ -8256,5 +8256,7 @@
   "5effc6199cade99e": ["Os vínculos de outras máquinas param de funcionar: ", ["machines"], "."],
   "daac360334c954b6": "Set up this endpoint in T3 Code on web or desktop",
   "1cd0a32c541d9d2c": ["After you stop, ", ["environment"], " sends your recording to your endpoint at ", ["host"], "."],
-  "046dac7dee3b9d87": ["After you stop, ", ["environment"], " sends your recording to the custom endpoint configured on it."]
+  "046dac7dee3b9d87": ["After you stop, ", ["environment"], " sends your recording to the custom endpoint configured on it."],
+  "69f835a6991cf55a": [["count", "plural", { "one": ["Used the group board ", ["count"], " time"], "other": ["Used the group board ", ["count"], " times"] }]],
+  "c71b0d912c86b919": [["count", "plural", { "one": ["Tried to use the group board ", ["count"], " time"], "other": ["Tried to use the group board ", ["count"], " times"] }]]
 }

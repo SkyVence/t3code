@@ -28,6 +28,7 @@ import {
   ProviderUserInputAnswers,
 } from "@t3tools/contracts/providerPolicy";
 import { ScheduledTask } from "@t3tools/contracts/scheduledTask";
+import { ThreadParkInput, ThreadParkResult } from "@t3tools/contracts/threadPark";
 import {
   OrchestrationSearchThreadsInput,
   OrchestrationThreadSearchMatch,
@@ -42,6 +43,7 @@ import * as ThreadSearch from "../../../orchestration-v2/ThreadSearch.ts";
 import * as ProviderRegistry from "../../../provider/ProviderRegistry.ts";
 import * as ScheduledTaskService from "../../../scheduledTasks/ScheduledTaskService.ts";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
+import * as ThreadParks from "../../../orchestration-v2/ThreadParks.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 
 const ThreadOrganizeTool = Tool.make("t3_thread_organize", {
@@ -290,6 +292,24 @@ const SubmitOutputTool = Tool.make("t3_submit_output", {
   .annotate(Tool.Destructive, false)
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
+const ThreadParkTool = Tool.make("t3_thread_park", {
+  description:
+    "Wait on a person instead of ending. park: this thread stops on `question`, with optional `choices`, and whichever thread launched it learns the answer once a human replies here. status: what it waits on. unpark: stop waiting. Use it when only the user can decide; a parked thread is not settled and not snoozed.",
+  parameters: ThreadParkInput,
+  success: ThreadParkResult,
+  failure: OrchestratorMcpFailure,
+  failureMode: "return" as const,
+  dependencies: [
+    McpInvocationContext.McpInvocationContext,
+    ThreadManagementService.ThreadManagementService,
+    ThreadParks.ThreadParks,
+  ],
+})
+  .annotate(Tool.Title, "Park on a human question")
+  .annotate(Tool.Strict, true)
+  .annotate(Tool.Destructive, true)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
+
 export const ThreadToolkit = Toolkit.make(
   ScheduledTaskRunTool,
   ThreadSearchTool,
@@ -300,4 +320,5 @@ export const ThreadToolkit = Toolkit.make(
   PendingRequestTool,
   QueueTool,
   SubmitOutputTool,
+  ThreadParkTool,
 );

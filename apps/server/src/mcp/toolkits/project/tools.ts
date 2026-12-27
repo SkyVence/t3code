@@ -231,7 +231,8 @@ const ThreadLaunchTool = Tool.make("t3_thread_launch", {
     attachments: Schema.optional(Schema.Array(McpAttachmentInput).check(Schema.isMaxLength(8))),
     outputSchema: Schema.optional(
       Schema.Record(Schema.String, Schema.Json).annotate({
-        description: "As in `t3_thread_send`. Needs `message`.",
+        description:
+          "As in `t3_thread_send`. Needs `message`. Omitted, the thread returns `{status, artifactPath, findings[], blockers[]}`, read back as `output` from `task_status`.",
       }),
     ),
     clientRequestId: Schema.optional(OrchestratorMcpClientRequestId),

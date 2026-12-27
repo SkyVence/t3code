@@ -315,6 +315,8 @@ export const OrchestratorMcpDelegateTaskResult = Schema.Struct({
   latestTerminalRunId: Schema.NullOr(RunId),
   latestTerminalStatus: Schema.NullOr(OrchestratorMcpTerminalDelegatedTaskStatus),
   latestTerminalSummary: Schema.NullOr(Schema.String),
+  /** What the child returned against the schema its task was asked for. Absent when it returned prose. */
+  output: Schema.optional(Schema.Json),
   latestTerminalResultContextTransferId: Schema.NullOr(ContextTransferId),
   providerInstanceId: ProviderInstanceId,
   model: Schema.NullOr(Schema.String),
@@ -720,6 +722,39 @@ export const OrchestratorMcpThreadReadPage = Schema.Struct({
   items: Schema.Array(OrchestratorMcpThreadReadItem),
 });
 export type OrchestratorMcpThreadReadPage = typeof OrchestratorMcpThreadReadPage.Type;
+
+/**
+ * The result a launched thread returns when its launch named no schema. A manager reads it as data
+ * instead of scraping the child's transcript, which loses the middle of a long report to a budget.
+ */
+export const ORCHESTRATOR_CHILD_RESULT_SCHEMA: Readonly<Record<string, Schema.Json>> = {
+  $schema: "https://json-schema.org/draft/2020-12/schema",
+  type: "object",
+  additionalProperties: false,
+  required: ["status", "findings", "blockers"],
+  properties: {
+    status: {
+      type: "string",
+      enum: ["completed", "partial", "blocked"],
+      description: "completed: the work is done. partial: part of it is. blocked: none of it is.",
+    },
+    artifactPath: {
+      type: ["string", "null"],
+      description:
+        "What the work left behind, as a path a reader can open. Null when it left none.",
+    },
+    findings: {
+      type: "array",
+      items: { type: "string" },
+      description: "What the child learned that its parent needs. Each one a sentence.",
+    },
+    blockers: {
+      type: "array",
+      items: { type: "string" },
+      description: "What stopped it, or what someone else must decide. Empty when nothing did.",
+    },
+  },
+};
 
 export const OrchestratorMcpThreadSendInput = Schema.Struct({
   environmentId: OrchestratorMcpEnvironmentTarget,

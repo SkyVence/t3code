@@ -1,4 +1,5 @@
 import { assert, it } from "@effect/vitest";
+import { ORCHESTRATOR_CHILD_RESULT_SCHEMA } from "@t3tools/contracts/orchestratorMcp";
 import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
 
@@ -93,6 +94,32 @@ it.effect("keeps guarded recursive and diamond $ref schemas usable", () =>
     assert.deepStrictEqual(
       yield* checkOutput(diamond, diamondJson),
       Result.succeed(JSON.parse(diamondJson)),
+    );
+  }),
+);
+
+it.effect("the standard child result is a usable schema a launched thread can return", () =>
+  Effect.gen(function* () {
+    const message = { text: "Split the pricing model out of the report.", attachments: [] };
+    assert.isNull(outputRequestProblem(ORCHESTRATOR_CHILD_RESULT_SCHEMA, message));
+    const result = {
+      status: "partial",
+      artifactPath: "docs/pricing.md",
+      findings: ["Contribution margin is 41%."],
+      blockers: [],
+    };
+    assert.deepStrictEqual(
+      yield* checkOutput(ORCHESTRATOR_CHILD_RESULT_SCHEMA, JSON.stringify(result)),
+      Result.succeed(result),
+    );
+    // A result missing the blockers it should have reported is turned down, not accepted blind.
+    assert.isTrue(
+      Result.isFailure(
+        yield* checkOutput(
+          ORCHESTRATOR_CHILD_RESULT_SCHEMA,
+          JSON.stringify({ status: "completed", findings: [] }),
+        ),
+      ),
     );
   }),
 );

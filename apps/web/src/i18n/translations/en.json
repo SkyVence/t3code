@@ -12631,5 +12631,7 @@
   "01335e078627544e": "An OpenAI-compatible base URL such as https://example.com/v1, or the full URL to post recordings to. Use https unless the endpoint is on a network you trust.",
   "5499d39f2ec56029": ["Recordings are posted to ", { "i": 1, "v": "v" }],
   "242717485ad57422": "Enter an http or https URL.",
-  "d0f01651e96f01c9": "Sent as the model field. Leave blank if the endpoint doesn’t take one."
+  "d0f01651e96f01c9": "Sent as the model field. Leave blank if the endpoint doesn’t take one.",
+  "69f835a6991cf55a": [["count", "plural", { "one": ["Used the group board ", ["count"], " time"], "other": ["Used the group board ", ["count"], " times"] }]],
+  "c71b0d912c86b919": [["count", "plural", { "one": ["Tried to use the group board ", ["count"], " time"], "other": ["Tried to use the group board ", ["count"], " times"] }]]
 }

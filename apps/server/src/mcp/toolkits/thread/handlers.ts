@@ -34,6 +34,7 @@ import * as ProviderRegistry from "../../../provider/ProviderRegistry.ts";
 import type * as ThreadManagement from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as ThreadMessageIntake from "../../../orchestration-v2/ThreadMessageIntake.ts";
 import * as ThreadSearch from "../../../orchestration-v2/ThreadSearch.ts";
+import * as ThreadParks from "../../../orchestration-v2/ThreadParks.ts";
 import * as ScheduledTasks from "../../../scheduledTasks/ScheduledTaskService.ts";
 import { queuedRunsInDeliveryOrder } from "../../../orchestration-v2/QueuedRunOrder.ts";
 import { rejectionText } from "../../../orchestration-v2/runOutput.ts";
@@ -559,6 +560,43 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
       const result = yield* threads.dispatch(command).pipe(Effect.mapError(dispatchFailure));
       return { sequence: result.sequence };
     }),
+  ),
+  t3_thread_park: McpToolAccess.either(
+    (input) => input.action === "status",
+    McpToolAccess.readsAsCaller(() =>
+      Effect.gen(function* () {
+        const parks = yield* ThreadParks.ThreadParks;
+        const { projection } = yield* readThread();
+        const threadId = projection.thread.id;
+        return { threadId, park: yield* parks.find(threadId).pipe(Effect.mapError(unavailable)) };
+      }),
+    ),
+    McpToolAccess.actsAsCaller((input) =>
+      Effect.gen(function* () {
+        const parks = yield* ThreadParks.ThreadParks;
+        const { projection } = yield* readThread();
+        const threadId = projection.thread.id;
+        if (input.action === "unpark") {
+          yield* parks.unpark(threadId).pipe(Effect.mapError(unavailable));
+          return { threadId, park: null };
+        }
+        if (input.question === undefined) {
+          return yield* new OrchestratorMcpFailure({
+            code: "invalid_request",
+            message: "park needs `question`.",
+          });
+        }
+        const park = yield* parks
+          .park({
+            threadId,
+            parentThreadId: projection.thread.lineage.parentThreadId,
+            question: input.question,
+            ...(input.choices === undefined ? {} : { choices: input.choices }),
+          })
+          .pipe(Effect.mapError(unavailable));
+        return { threadId, park };
+      }),
+    ),
   ),
   t3_thread_group: writesThread((input) =>
     Effect.gen(function* () {
